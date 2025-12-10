@@ -14,16 +14,142 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      issues: {
+        Row: {
+          assigned_role: Database["public"]["Enums"]["staff_role"] | null
+          assigned_staff_id: string | null
+          created_at: string
+          description: string | null
+          estimated_money_saved: number | null
+          estimated_power_saved: number | null
+          id: string
+          is_anonymous: boolean
+          issue_type: Database["public"]["Enums"]["issue_type"]
+          location: string
+          photo_url: string | null
+          reporter_id: string | null
+          severity: Database["public"]["Enums"]["issue_severity"]
+          status: Database["public"]["Enums"]["issue_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_role?: Database["public"]["Enums"]["staff_role"] | null
+          assigned_staff_id?: string | null
+          created_at?: string
+          description?: string | null
+          estimated_money_saved?: number | null
+          estimated_power_saved?: number | null
+          id?: string
+          is_anonymous?: boolean
+          issue_type: Database["public"]["Enums"]["issue_type"]
+          location: string
+          photo_url?: string | null
+          reporter_id?: string | null
+          severity?: Database["public"]["Enums"]["issue_severity"]
+          status?: Database["public"]["Enums"]["issue_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_role?: Database["public"]["Enums"]["staff_role"] | null
+          assigned_staff_id?: string | null
+          created_at?: string
+          description?: string | null
+          estimated_money_saved?: number | null
+          estimated_power_saved?: number | null
+          id?: string
+          is_anonymous?: boolean
+          issue_type?: Database["public"]["Enums"]["issue_type"]
+          location?: string
+          photo_url?: string | null
+          reporter_id?: string | null
+          severity?: Database["public"]["Enums"]["issue_severity"]
+          status?: Database["public"]["Enums"]["issue_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          name: string
+          staff_role: Database["public"]["Enums"]["staff_role"] | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id: string
+          name: string
+          staff_role?: Database["public"]["Enums"]["staff_role"] | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string
+          staff_role?: Database["public"]["Enums"]["staff_role"] | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_staff_role: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["staff_role"]
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "student" | "admin" | "staff"
+      issue_severity: "low" | "medium" | "high" | "critical"
+      issue_status: "submitted" | "assigned" | "in_progress" | "fixed"
+      issue_type:
+        | "equipment"
+        | "wastage"
+        | "leak"
+        | "hygiene"
+        | "furniture"
+        | "security"
+      staff_role:
+        | "electrician"
+        | "plumber"
+        | "housekeeping"
+        | "carpenter"
+        | "security"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +276,25 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["student", "admin", "staff"],
+      issue_severity: ["low", "medium", "high", "critical"],
+      issue_status: ["submitted", "assigned", "in_progress", "fixed"],
+      issue_type: [
+        "equipment",
+        "wastage",
+        "leak",
+        "hygiene",
+        "furniture",
+        "security",
+      ],
+      staff_role: [
+        "electrician",
+        "plumber",
+        "housekeeping",
+        "carpenter",
+        "security",
+      ],
+    },
   },
 } as const
