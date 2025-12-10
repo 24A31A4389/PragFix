@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useIssues } from '@/contexts/IssuesContext';
 
 export default function StudentPortal() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { issues, getIssuesByReporter } = useIssues();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -36,7 +36,7 @@ export default function StudentPortal() {
           <div className="mx-auto max-w-3xl text-center">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary-foreground/10 px-4 py-1.5 text-sm text-primary-foreground">
               <span>👋</span>
-              <span>Hi, {user?.name || 'Student'}!</span>
+              <span>Hi, {profile?.name || user?.email || 'Student'}!</span>
             </div>
             
             <h1 className="text-4xl font-bold tracking-tight text-primary-foreground sm:text-5xl lg:text-6xl">
