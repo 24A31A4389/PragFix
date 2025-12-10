@@ -92,11 +92,12 @@ function TaskCard({ issue, onUpdateStatus }: { issue: Issue; onUpdateStatus: (id
 }
 
 export default function StaffPortal() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { issues, updateIssue, getIssuesByStaff } = useIssues();
 
-  const myTasks = user?.staffRole 
-    ? getIssuesByStaff(user.id, user.staffRole)
+  const staffRole = profile?.staff_role;
+  const myTasks = staffRole && user
+    ? getIssuesByStaff(user.id, staffRole)
     : [];
 
   const pendingTasks = myTasks.filter(i => i.status === 'assigned');
@@ -124,7 +125,7 @@ export default function StaffPortal() {
             <div>
               <h1 className="text-2xl font-bold text-foreground">My Tasks</h1>
               <p className="text-muted-foreground capitalize">
-                {user?.staffRole ? `${user.staffRole} · ${user.name}` : 'Staff Portal'}
+                {staffRole ? `${staffRole} · ${profile?.name || 'Staff'}` : 'Staff Portal'}
               </p>
             </div>
           </div>

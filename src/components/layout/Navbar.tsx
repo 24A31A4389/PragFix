@@ -13,8 +13,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 
 export function Navbar() {
-  const { user, logout, switchRole } = useAuth();
+  const { user, profile, roles, logout } = useAuth();
   const location = useLocation();
+
+  const primaryRole = roles[0] || 'student';
 
   const navLinks = [
     { to: '/student', label: 'Student Portal', roles: ['student'] },
@@ -24,7 +26,7 @@ export function Navbar() {
   ];
 
   const visibleLinks = user
-    ? navLinks.filter(link => link.roles.includes(user.role))
+    ? navLinks.filter(link => link.roles.some(r => roles.includes(r as typeof roles[number])))
     : [];
 
   return (
@@ -70,10 +72,10 @@ export function Navbar() {
                     <User className="h-4 w-4" />
                   </div>
                   <div className="hidden text-left md:block">
-                    <p className="text-sm font-medium">{user.name}</p>
+                    <p className="text-sm font-medium">{profile?.name || user.email}</p>
                     <p className="text-xs capitalize text-muted-foreground">
-                      {user.role}
-                      {user.staffRole && ` • ${user.staffRole}`}
+                      {primaryRole}
+                      {profile?.staff_role && ` • ${profile.staff_role}`}
                     </p>
                   </div>
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -81,22 +83,6 @@ export function Navbar() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel>My Account</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                  Switch Role (Demo)
-                </DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => switchRole('student')}>
-                  👨‍🎓 Student
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => switchRole('admin')}>
-                  👩‍💼 Admin
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => switchRole('staff', 'electrician')}>
-                  ⚡ Staff (Electrician)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => switchRole('staff', 'plumber')}>
-                  🔧 Staff (Plumber)
-                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={logout} className="text-destructive">
                   <LogOut className="mr-2 h-4 w-4" />

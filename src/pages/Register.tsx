@@ -37,7 +37,20 @@ export default function Register() {
     
     setIsLoading(true);
     try {
-      await register(name, email, password);
+      const { error } = await register(name, email, password);
+      
+      if (error) {
+        // Handle specific error cases
+        if (error.message.includes('already registered') || error.message.includes('already exists')) {
+          toast.error('This email is already registered. Please sign in instead.');
+        } else if (error.message.includes('invalid email')) {
+          toast.error('Please enter a valid email address.');
+        } else {
+          toast.error(error.message || 'Registration failed. Please try again.');
+        }
+        return;
+      }
+      
       toast.success('Account created successfully! 🎉');
       navigate('/student');
     } catch (error) {

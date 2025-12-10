@@ -18,7 +18,7 @@ import NotFound from "./pages/NotFound";
 const queryClient = new QueryClient();
 
 function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) {
-  const { user, isLoading } = useAuth();
+  const { user, roles, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -32,7 +32,7 @@ function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode;
     return <Navigate to="/login" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  if (allowedRoles && !allowedRoles.some(role => roles.includes(role as typeof roles[number]))) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
         <h1 className="text-2xl font-bold text-foreground">Access Denied</h1>

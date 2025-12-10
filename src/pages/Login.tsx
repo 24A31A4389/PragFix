@@ -24,7 +24,19 @@ export default function Login() {
     
     setIsLoading(true);
     try {
-      await login(email, password);
+      const { error } = await login(email, password);
+      
+      if (error) {
+        if (error.message.includes('Invalid login credentials')) {
+          toast.error('Invalid email or password. Please try again.');
+        } else if (error.message.includes('Email not confirmed')) {
+          toast.error('Please confirm your email before logging in.');
+        } else {
+          toast.error(error.message || 'Login failed. Please try again.');
+        }
+        return;
+      }
+      
       toast.success('Welcome back! 👋');
       navigate('/student');
     } catch (error) {
@@ -92,27 +104,13 @@ export default function Login() {
           </CardContent>
         </form>
 
-        <CardFooter className="flex-col gap-4 text-center text-sm">
+        <CardFooter className="justify-center text-sm">
           <p className="text-muted-foreground">
             Don't have an account?{' '}
             <Link to="/register" className="text-accent font-medium hover:underline">
               Sign up
             </Link>
           </p>
-          <div className="w-full border-t border-border pt-4">
-            <p className="text-xs text-muted-foreground mb-2">Demo Quick Login</p>
-            <div className="flex gap-2 justify-center">
-              <Button variant="outline" size="sm" onClick={() => { setEmail('student@campus.edu'); setPassword('demo'); }}>
-                Student
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => { setEmail('admin@campus.edu'); setPassword('demo'); }}>
-                Admin
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => { setEmail('staff@campus.edu'); setPassword('demo'); }}>
-                Staff
-              </Button>
-            </div>
-          </div>
         </CardFooter>
       </Card>
     </div>
