@@ -42,30 +42,39 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
     toast.success('QR Code scanned! Location set to Classroom C-203');
   };
 
-  const handleSubmit = () => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
     if (!location || !issueType || !description) {
       toast.error('Please fill in all required fields');
       return;
     }
 
-    addIssue({
-      location,
-      issueType,
-      severity,
-      description,
-      isAnonymous,
-      reporterId: isAnonymous ? undefined : user?.id,
-    });
+    setIsSubmitting(true);
+    try {
+      await addIssue({
+        location,
+        issueType,
+        severity,
+        description,
+        isAnonymous,
+        reporterId: isAnonymous ? undefined : user?.id,
+      });
 
-    toast.success('Issue reported successfully! 🎉');
-    onOpenChange(false);
-    
-    // Reset form
-    setLocation('');
-    setIssueType(null);
-    setSeverity('medium');
-    setDescription('');
-    setIsAnonymous(false);
+      toast.success('Issue reported successfully! 🎉');
+      onOpenChange(false);
+      
+      // Reset form
+      setLocation('');
+      setIssueType(null);
+      setSeverity('medium');
+      setDescription('');
+      setIsAnonymous(false);
+    } catch (error) {
+      toast.error('Failed to submit report. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -188,7 +197,8 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button variant="accent" onClick={handleSubmit} className="px-8">
+            <Button variant="accent" onClick={handleSubmit} className="px-8" disabled={isSubmitting}>
+              {isSubmitting ? 'Submitting...' : 'Submit Report'}
               Submit Report
             </Button>
           </div>

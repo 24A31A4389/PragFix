@@ -10,18 +10,24 @@ import {
   AlertTriangle,
   CheckCircle,
   Clock,
-  DollarSign,
+  Leaf,
   TrendingUp,
   Users,
   Filter,
+  MapPin,
+  Timer,
+  UserCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { IssueCard } from '@/components/issues/IssueCard';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { useIssues } from '@/contexts/IssuesContext';
-import { issueTypeConfig, severityConfig, statusConfig, IssueStatus, IssueSeverity, IssueType } from '@/types';
+import { issueTypeConfig, severityConfig, statusConfig, IssueStatus, IssueSeverity, IssueType, Issue, StaffRole } from '@/types';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 const iconMap = {
   Wrench,
@@ -32,13 +38,27 @@ const iconMap = {
   Shield,
 };
 
+const staffRoleConfig: Record<StaffRole, { label: string; issueTypes: IssueType[] }> = {
+  electrician: { label: 'Electrician', issueTypes: ['equipment', 'wastage'] },
+  plumber: { label: 'Plumber', issueTypes: ['leak'] },
+  housekeeping: { label: 'Housekeeping', issueTypes: ['hygiene'] },
+  carpenter: { label: 'Carpenter', issueTypes: ['furniture'] },
+  security: { label: 'Security', issueTypes: ['security'] },
+};
+
 export default function AdminDashboard() {
-  const { issues, getAnalytics } = useIssues();
+  const { issues, isLoading, getAnalytics, updateIssue } = useIssues();
   const analytics = getAnalytics();
   
   const [statusFilter, setStatusFilter] = useState<IssueStatus | 'all'>('all');
   const [severityFilter, setSeverityFilter] = useState<IssueSeverity | 'all'>('all');
   const [typeFilter, setTypeFilter] = useState<IssueType | 'all'>('all');
+  
+  // Assignment dialog state
+  const [selectedIssue, setSelectedIssue] = useState<Issue | null>(null);
+  const [assignRole, setAssignRole] = useState<StaffRole | ''>('');
+  const [greenPoints, setGreenPoints] = useState('');
+  const [isAssigning, setIsAssigning] = useState(false);
 
   const filteredIssues = issues.filter(issue => {
     if (statusFilter !== 'all' && issue.status !== statusFilter) return false;
@@ -48,6 +68,54 @@ export default function AdminDashboard() {
   });
 
   const criticalCount = issues.filter(i => i.severity === 'critical' && i.status !== 'fixed').length;
+
+  const handleAssign = async () => {
+    if (!selectedIssue || !assignRole) return;
+    
+    setIsAssigning(true);
+    try {
+      await updateIssue(selectedIssue.id, {
+        assignedRole: assignRole,
+        status: 'assigned',
+        estimatedMoneySaved: greenPoints ? parseInt(greenPoints) : undefined,
+      });
+      toast.success('Issue assigned successfully!');
+      setSelectedIssue(null);
+      setAssignRole('');
+      setGreenPoints('');
+    } catch (error) {
+      toast.error('Failed to assign issue');
+    } finally {
+      setIsAssigning(false);
+    }
+  };
+
+  const handleStatusChange = async (issueId: string, newStatus: IssueStatus) => {
+    try {
+      await updateIssue(issueId, { status: newStatus });
+      toast.success(`Issue marked as ${statusConfig[newStatus].label}`);
+    } catch (error) {
+      toast.error('Failed to update issue status');
+    }
+  };
+
+  // Get suggested role based on issue type
+  const getSuggestedRole = (issueType: IssueType): StaffRole | undefined => {
+    for (const [role, config] of Object.entries(staffRoleConfig)) {
+      if (config.issueTypes.includes(issueType)) {
+        return role as StaffRole;
+      }
+    }
+    return undefined;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -71,11 +139,11 @@ export default function AdminDashboard() {
 
       <div className="container mx-auto px-4 py-8">
         {/* Stats Grid */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="border-l-4 border-l-accent">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <Card className="border-l-4 border-l-warning">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Open Issues</CardTitle>
-              <Clock className="h-5 w-5 text-accent" />
+              <Clock className="h-5 w-5 text-warning" />
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">{analytics.totalOpen}</div>
@@ -90,25 +158,36 @@ export default function AdminDashboard() {
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">{analytics.byStatus.fixed || 0}</div>
-              <p className="text-xs text-muted-foreground">This month</p>
+              <p className="text-xs text-muted-foreground">Total fixed</p>
             </CardContent>
           </Card>
 
           <Card className="border-l-4 border-l-accent">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Green Points</CardTitle>
-              <TrendingUp className="h-5 w-5 text-accent" />
+              <Leaf className="h-5 w-5 text-accent" />
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">{analytics.estimatedTotalSavings}</div>
-              <p className="text-xs text-muted-foreground">From fixed issues</p>
+              <p className="text-xs text-muted-foreground">Total earned</p>
             </CardContent>
           </Card>
 
           <Card className="border-l-4 border-l-primary">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">Avg. Resolution</CardTitle>
+              <Timer className="h-5 w-5 text-primary" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{analytics.averageResolutionTime.toFixed(1)}</div>
+              <p className="text-xs text-muted-foreground">Days</p>
+            </CardContent>
+          </Card>
+
+          <Card className="border-l-4 border-l-muted-foreground">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Reports</CardTitle>
-              <BarChart3 className="h-5 w-5 text-primary" />
+              <BarChart3 className="h-5 w-5 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">{issues.length}</div>
@@ -117,8 +196,9 @@ export default function AdminDashboard() {
           </Card>
         </div>
 
-        {/* Issue Type Breakdown */}
+        {/* Analytics Grid */}
         <div className="mt-8 grid gap-4 lg:grid-cols-3">
+          {/* Issues by Type */}
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -135,7 +215,8 @@ export default function AdminDashboard() {
                     return (
                       <div
                         key={type}
-                        className="flex items-center gap-3 rounded-lg bg-muted p-4"
+                        className="flex items-center gap-3 rounded-lg bg-muted p-4 cursor-pointer hover:bg-muted/80 transition-colors"
+                        onClick={() => setTypeFilter(type)}
                       >
                         <div className={cn('rounded-lg bg-card p-2', config.color)}>
                           <IconComponent className="h-5 w-5" />
@@ -152,6 +233,7 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
 
+          {/* By Status */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -172,7 +254,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="h-2 rounded-full bg-muted">
                         <div
-                          className={cn('h-full rounded-full transition-all', config.bgColor.replace('bg-', 'bg-').replace('100', '500'))}
+                          className={cn('h-full rounded-full transition-all', config.bgColor.replace('100', '500'))}
                           style={{ width: `${percentage}%` }}
                         />
                       </div>
@@ -180,6 +262,72 @@ export default function AdminDashboard() {
                   );
                 }
               )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Top Problem Areas & Severity */}
+        <div className="mt-8 grid gap-4 lg:grid-cols-2">
+          {/* Top Problem Areas */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-destructive" />
+                Top Problem Areas
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {analytics.byLocation.length > 0 ? (
+                <div className="space-y-3">
+                  {analytics.byLocation.map((loc, index) => (
+                    <div key={loc.location} className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <span className={cn(
+                          'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold',
+                          index === 0 ? 'bg-destructive text-destructive-foreground' :
+                          index === 1 ? 'bg-warning text-warning-foreground' :
+                          'bg-muted text-muted-foreground'
+                        )}>
+                          {index + 1}
+                        </span>
+                        <span className="text-sm font-medium">{loc.location}</span>
+                      </div>
+                      <span className="text-sm text-muted-foreground">{loc.count} issues</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No location data available</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* By Severity */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-warning" />
+                By Severity
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-4">
+                {(Object.entries(severityConfig) as [IssueSeverity, typeof severityConfig.low][]).map(
+                  ([severity, config]) => {
+                    const count = analytics.bySeverity[severity] || 0;
+                    return (
+                      <div
+                        key={severity}
+                        className={cn('rounded-lg p-4 cursor-pointer transition-colors', config.bgColor, 'hover:opacity-80')}
+                        onClick={() => setSeverityFilter(severity)}
+                      >
+                        <p className={cn('text-2xl font-bold', config.color)}>{count}</p>
+                        <p className={cn('text-sm', config.color)}>{config.label}</p>
+                      </div>
+                    );
+                  }
+                )}
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -223,22 +371,150 @@ export default function AdminDashboard() {
                   ))}
                 </SelectContent>
               </Select>
+              {(statusFilter !== 'all' || severityFilter !== 'all' || typeFilter !== 'all') && (
+                <Button 
+                  variant="ghost" 
+                  size="sm"
+                  onClick={() => {
+                    setStatusFilter('all');
+                    setSeverityFilter('all');
+                    setTypeFilter('all');
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredIssues.map(issue => (
-              <IssueCard key={issue.id} issue={issue} />
+              <Card key={issue.id} className="overflow-hidden">
+                <CardHeader className="pb-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="text-base font-semibold line-clamp-2">{issue.title}</CardTitle>
+                    <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-medium', severityConfig[issue.severity].bgColor, severityConfig[issue.severity].color)}>
+                      {severityConfig[issue.severity].label}
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <MapPin className="h-4 w-4" />
+                    <span>{issue.location}</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', statusConfig[issue.status].bgColor, statusConfig[issue.status].color)}>
+                      {statusConfig[issue.status].label}
+                    </span>
+                    {issue.assignedRole && (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        {staffRoleConfig[issue.assignedRole]?.label}
+                      </span>
+                    )}
+                  </div>
+
+                  {issue.description && (
+                    <p className="text-sm text-muted-foreground line-clamp-2">{issue.description}</p>
+                  )}
+
+                  <div className="flex gap-2 pt-2">
+                    {issue.status === 'submitted' && (
+                      <Button 
+                        size="sm" 
+                        variant="accent"
+                        onClick={() => {
+                          setSelectedIssue(issue);
+                          const suggestedRole = getSuggestedRole(issue.issueType);
+                          if (suggestedRole) setAssignRole(suggestedRole);
+                        }}
+                      >
+                        <UserCheck className="mr-1 h-4 w-4" />
+                        Assign
+                      </Button>
+                    )}
+                    {issue.status === 'assigned' && (
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => handleStatusChange(issue.id, 'in_progress')}
+                      >
+                        Start Progress
+                      </Button>
+                    )}
+                    {issue.status === 'in_progress' && (
+                      <Button 
+                        size="sm" 
+                        variant="accent"
+                        onClick={() => handleStatusChange(issue.id, 'fixed')}
+                      >
+                        <CheckCircle className="mr-1 h-4 w-4" />
+                        Mark Fixed
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
             ))}
           </div>
 
           {filteredIssues.length === 0 && (
             <div className="rounded-xl border-2 border-dashed border-border bg-muted/50 p-12 text-center">
-              <p className="text-muted-foreground">No issues match your filters</p>
+              <p className="text-muted-foreground">
+                {issues.length === 0 ? 'No issues reported yet' : 'No issues match your filters'}
+              </p>
             </div>
           )}
         </div>
       </div>
+
+      {/* Assignment Dialog */}
+      <Dialog open={!!selectedIssue} onOpenChange={(open) => !open && setSelectedIssue(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Issue</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Issue</Label>
+              <p className="text-sm text-muted-foreground">{selectedIssue?.title}</p>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="assignRole">Assign to Staff Role</Label>
+              <Select value={assignRole} onValueChange={(v) => setAssignRole(v as StaffRole)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select staff role" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(staffRoleConfig).map(([key, config]) => (
+                    <SelectItem key={key} value={key}>{config.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="greenPoints">Estimated Green Points (optional)</Label>
+              <Input
+                id="greenPoints"
+                type="number"
+                placeholder="e.g. 50"
+                value={greenPoints}
+                onChange={(e) => setGreenPoints(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Points awarded when the issue is fixed</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectedIssue(null)}>Cancel</Button>
+            <Button variant="accent" onClick={handleAssign} disabled={!assignRole || isAssigning}>
+              {isAssigning ? 'Assigning...' : 'Assign Issue'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
