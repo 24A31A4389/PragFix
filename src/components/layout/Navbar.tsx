@@ -39,7 +39,7 @@ export function Navbar() {
             <Lightbulb className="h-5 w-5 text-warning" />
             <Droplet className="h-5 w-5 text-accent" />
           </div>
-          <span className="text-xl font-bold text-foreground">CampusFix</span>
+          <span className="text-xl font-bold text-foreground">PragFix</span>
         </Link>
 
         {/* Center Navigation */}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Wrench, Lightbulb, Droplet, CheckCircle, Clock, DollarSign } from 'lucide-react';
+import { Plus, Wrench, Lightbulb, Droplet, CheckCircle, Clock, Leaf } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { NewIssueModal } from '@/components/issues/NewIssueModal';
@@ -88,12 +88,12 @@ export default function StudentPortal() {
               </div>
             </div>
             <div className="flex items-center gap-3 rounded-xl bg-primary-foreground/10 backdrop-blur-sm p-4">
-              <div className="rounded-lg bg-success/30 p-2">
-                <DollarSign className="h-5 w-5 text-success" />
+              <div className="rounded-lg bg-accent/30 p-2">
+                <Leaf className="h-5 w-5 text-accent" />
               </div>
               <div>
-                <p className="text-2xl font-bold text-primary-foreground">${totalSavings}</p>
-                <p className="text-sm text-primary-foreground/70">Est. Savings</p>
+                <p className="text-2xl font-bold text-primary-foreground">{totalSavings}</p>
+                <p className="text-sm text-primary-foreground/70">Green Points</p>
               </div>
             </div>
           </div>

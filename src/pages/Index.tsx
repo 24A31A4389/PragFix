@@ -149,9 +149,9 @@ export default function Index() {
             <Wrench className="h-5 w-5 text-primary" />
             <Lightbulb className="h-5 w-5 text-warning" />
             <Droplet className="h-5 w-5 text-accent" />
-            <span className="font-semibold text-foreground">CampusFix</span>
+            <span className="font-semibold text-foreground">PragFix</span>
           </div>
-          <p className="text-sm text-muted-foreground">© 2024 CampusFix. Making campuses smarter.</p>
+          <p className="text-sm text-muted-foreground">© 2024 PragFix. Making campuses smarter.</p>
         </div>
       </footer>
     </div>
