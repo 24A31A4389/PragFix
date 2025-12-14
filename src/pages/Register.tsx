@@ -76,7 +76,7 @@ export default function Register() {
             <Droplet className="h-7 w-7 text-accent" />
           </div>
           <CardTitle className="text-2xl font-bold">Create Account</CardTitle>
-          <CardDescription>Join CampusFix and start reporting issues</CardDescription>
+          <CardDescription>Join PragFix and start reporting issues</CardDescription>
         </CardHeader>
 
         <form onSubmit={handleSubmit}>

@@ -94,13 +94,13 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
 
-          <Card className="border-l-4 border-l-warning">
+          <Card className="border-l-4 border-l-accent">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Est. Savings</CardTitle>
-              <DollarSign className="h-5 w-5 text-warning" />
+              <CardTitle className="text-sm font-medium text-muted-foreground">Green Points</CardTitle>
+              <TrendingUp className="h-5 w-5 text-accent" />
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">${analytics.estimatedTotalSavings}</div>
+              <div className="text-3xl font-bold">{analytics.estimatedTotalSavings}</div>
               <p className="text-xs text-muted-foreground">From fixed issues</p>
             </CardContent>
           </Card>

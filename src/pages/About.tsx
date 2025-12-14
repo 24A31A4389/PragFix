@@ -54,7 +54,7 @@ export default function About() {
             <Droplet className="h-8 w-8 text-accent" />
           </div>
           <h1 className="text-4xl font-bold text-primary-foreground sm:text-5xl lg:text-6xl">
-            About CampusFix
+            About PragFix
           </h1>
           <p className="mt-6 text-xl text-primary-foreground/80 max-w-2xl mx-auto">
             A smart, student-powered platform for reporting and resolving campus issues. 
@@ -68,7 +68,7 @@ export default function About() {
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-3xl font-bold text-foreground mb-6">Our Mission</h2>
           <p className="text-lg text-muted-foreground leading-relaxed">
-            CampusFix empowers students to take an active role in maintaining their campus environment. 
+            PragFix empowers students to take an active role in maintaining their campus environment. 
             By making it incredibly easy to report issues—from leaky faucets 💧 to malfunctioning equipment 🔧 
             to wasted energy 💡—we help colleges respond faster, save resources, and create a better 
             learning environment for everyone.
@@ -130,7 +130,7 @@ export default function About() {
             <Droplet className="h-5 w-5 text-accent" />
           </div>
           <p className="text-muted-foreground">
-            CampusFix — Making campuses smarter, together.
+            PragFix — Making campuses smarter, together.
           </p>
         </div>
       </footer>

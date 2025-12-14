@@ -9,6 +9,8 @@ import { Navbar } from "@/components/layout/Navbar";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import StudentPortal from "./pages/StudentPortal";
 import AdminDashboard from "./pages/AdminDashboard";
 import StaffPortal from "./pages/StaffPortal";
@@ -32,7 +34,15 @@ function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode;
     return <Navigate to="/login" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.some(role => roles.includes(role as typeof roles[number]))) {
+  // If no specific roles required, just check if authenticated
+  if (!allowedRoles || allowedRoles.length === 0) {
+    return <>{children}</>;
+  }
+
+  // Allow access if user has any of the allowed roles
+  const hasAccess = allowedRoles.some(role => roles.includes(role as typeof roles[number]));
+  
+  if (!hasAccess) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
         <h1 className="text-2xl font-bold text-foreground">Access Denied</h1>
@@ -51,6 +61,8 @@ function AppRoutes() {
       <Route path="/" element={<Index />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route
         path="/student"
         element={
