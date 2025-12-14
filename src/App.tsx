@@ -20,9 +20,9 @@ import NotFound from "./pages/NotFound";
 const queryClient = new QueryClient();
 
 function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) {
-  const { user, roles, isLoading } = useAuth();
+  const { user, roles, isLoading, isRolesLoading } = useAuth();
 
-  if (isLoading) {
+  if (isLoading || isRolesLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
