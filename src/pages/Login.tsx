@@ -38,8 +38,29 @@ export default function Login() {
         return;
       }
       
-      toast.success('Welcome back! 👋');
-      navigate('/student');
+      // Fetch user roles to determine redirect
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: rolesData } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id);
+        
+        const roles = rolesData?.map(r => r.role) || [];
+        
+        toast.success('Welcome back! 👋');
+        
+        // Redirect based on role priority: admin > staff > student
+        if (roles.includes('admin')) {
+          navigate('/admin');
+        } else if (roles.includes('staff')) {
+          navigate('/staff');
+        } else {
+          navigate('/student');
+        }
+      } else {
+        navigate('/student');
+      }
     } catch (error) {
       toast.error('Login failed. Please try again.');
     } finally {
