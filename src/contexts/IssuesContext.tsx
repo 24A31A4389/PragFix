@@ -1,13 +1,17 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Issue, IssueType, IssueSeverity, IssueStatus, StaffRole } from '@/types';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from './AuthContext';
 
 interface IssuesContextType {
   issues: Issue[];
-  addIssue: (issue: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'title' | 'status'>) => void;
-  updateIssue: (id: string, updates: Partial<Issue>) => void;
+  isLoading: boolean;
+  addIssue: (issue: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'title' | 'status'>) => Promise<void>;
+  updateIssue: (id: string, updates: Partial<Issue>) => Promise<void>;
   getIssuesByReporter: (reporterId: string) => Issue[];
   getIssuesByStaff: (staffId: string, staffRole: StaffRole) => Issue[];
   getAnalytics: () => IssueAnalytics;
+  refetch: () => Promise<void>;
 }
 
 interface IssueAnalytics {
@@ -15,126 +19,132 @@ interface IssueAnalytics {
   byStatus: Record<IssueStatus, number>;
   bySeverity: Record<IssueSeverity, number>;
   byIssueType: Record<IssueType, number>;
+  byLocation: { location: string; count: number }[];
   estimatedTotalSavings: number;
+  averageResolutionTime: number;
 }
 
 const IssuesContext = createContext<IssuesContextType | undefined>(undefined);
 
-// Demo data
-const generateDemoIssues = (): Issue[] => {
-  const issues: Issue[] = [
-    {
-      id: '1',
-      title: 'Projector not working – C-203',
-      location: 'Classroom C-203',
-      issueType: 'equipment',
-      severity: 'high',
-      description: 'The projector in the main lecture hall is not displaying any image. Students cannot see presentations.',
-      status: 'assigned',
-      reporterId: '1',
-      isAnonymous: false,
-      assignedRole: 'electrician',
-      createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-      updatedAt: new Date(),
-    },
-    {
-      id: '2',
-      title: 'Water leak – Library 2nd Floor',
-      location: 'Library 2nd Floor',
-      issueType: 'leak',
-      severity: 'critical',
-      description: 'There is water dripping from the ceiling near the study area. Books are getting damaged.',
-      status: 'in_progress',
-      reporterId: '1',
-      isAnonymous: false,
-      assignedRole: 'plumber',
-      assignedStaffId: '4',
-      estimatedMoneySaved: 500,
-      createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
-      updatedAt: new Date(),
-    },
-    {
-      id: '3',
-      title: 'AC running in empty room – B-105',
-      location: 'Building B, Room 105',
-      issueType: 'wastage',
-      severity: 'medium',
-      description: 'The AC has been running for 3 days in an unused conference room.',
-      status: 'fixed',
-      reporterId: '1',
-      isAnonymous: false,
-      assignedRole: 'electrician',
-      estimatedPowerSaved: 45,
-      estimatedMoneySaved: 120,
-      createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
-      updatedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
-    },
-    {
-      id: '4',
-      title: 'Broken desk – Lab A-301',
-      location: 'Computer Lab A-301',
-      issueType: 'furniture',
-      severity: 'low',
-      description: 'One of the desks has a broken leg and is unstable.',
-      status: 'submitted',
-      isAnonymous: true,
-      createdAt: new Date(Date.now() - 6 * 60 * 60 * 1000),
-      updatedAt: new Date(),
-    },
-    {
-      id: '5',
-      title: 'Restroom needs cleaning – Main Building',
-      location: 'Main Building, Ground Floor',
-      issueType: 'hygiene',
-      severity: 'high',
-      description: 'The restroom on the ground floor has not been cleaned today and is in poor condition.',
-      status: 'assigned',
-      reporterId: '1',
-      isAnonymous: false,
-      assignedRole: 'housekeeping',
-      createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000),
-      updatedAt: new Date(),
-    },
-    {
-      id: '6',
-      title: 'Emergency exit blocked – D Wing',
-      location: 'D Wing, 3rd Floor',
-      issueType: 'security',
-      severity: 'critical',
-      description: 'Storage boxes are blocking the emergency exit. This is a fire hazard.',
-      status: 'in_progress',
-      reporterId: '1',
-      isAnonymous: false,
-      assignedRole: 'security',
-      createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
-      updatedAt: new Date(),
-    },
-  ];
-  return issues;
-};
-
 export function IssuesProvider({ children }: { children: ReactNode }) {
-  const [issues, setIssues] = useState<Issue[]>(generateDemoIssues);
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { user } = useAuth();
 
-  const addIssue = (issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'title' | 'status'>) => {
-    const title = `${issueData.issueType.charAt(0).toUpperCase() + issueData.issueType.slice(1)} issue – ${issueData.location}`;
-    const newIssue: Issue = {
-      ...issueData,
-      id: crypto.randomUUID(),
-      title,
-      status: 'submitted',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    setIssues(prev => [newIssue, ...prev]);
+  const fetchIssues = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('issues')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching issues:', error);
+        return;
+      }
+
+      const mappedIssues: Issue[] = (data || []).map(row => ({
+        id: row.id,
+        title: row.title,
+        location: row.location,
+        issueType: row.issue_type as IssueType,
+        severity: row.severity as IssueSeverity,
+        description: row.description || '',
+        photoUrl: row.photo_url || undefined,
+        status: row.status as IssueStatus,
+        reporterId: row.reporter_id || undefined,
+        isAnonymous: row.is_anonymous,
+        assignedRole: row.assigned_role as StaffRole | undefined,
+        assignedStaffId: row.assigned_staff_id || undefined,
+        estimatedPowerSaved: row.estimated_power_saved || undefined,
+        estimatedMoneySaved: row.estimated_money_saved || undefined,
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at),
+      }));
+
+      setIssues(mappedIssues);
+    } catch (error) {
+      console.error('Error fetching issues:', error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const updateIssue = (id: string, updates: Partial<Issue>) => {
-    setIssues(prev =>
-      prev.map(issue =>
-        issue.id === id ? { ...issue, ...updates, updatedAt: new Date() } : issue
-      )
-    );
+  useEffect(() => {
+    if (user) {
+      fetchIssues();
+
+      // Set up realtime subscription
+      const channel = supabase
+        .channel('issues-changes')
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'issues'
+          },
+          () => {
+            fetchIssues();
+          }
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } else {
+      setIssues([]);
+      setIsLoading(false);
+    }
+  }, [user]);
+
+  const addIssue = async (issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'title' | 'status'>) => {
+    const title = `${issueData.issueType.charAt(0).toUpperCase() + issueData.issueType.slice(1)} issue – ${issueData.location}`;
+    
+    const { error } = await supabase
+      .from('issues')
+      .insert({
+        title,
+        location: issueData.location,
+        issue_type: issueData.issueType,
+        severity: issueData.severity,
+        description: issueData.description,
+        photo_url: issueData.photoUrl,
+        is_anonymous: issueData.isAnonymous,
+        reporter_id: issueData.isAnonymous ? null : issueData.reporterId,
+        status: 'submitted',
+      });
+
+    if (error) {
+      console.error('Error adding issue:', error);
+      throw error;
+    }
+
+    await fetchIssues();
+  };
+
+  const updateIssue = async (id: string, updates: Partial<Issue>) => {
+    const dbUpdates: Record<string, unknown> = {};
+    
+    if (updates.status) dbUpdates.status = updates.status;
+    if (updates.severity) dbUpdates.severity = updates.severity;
+    if (updates.assignedRole) dbUpdates.assigned_role = updates.assignedRole;
+    if (updates.assignedStaffId) dbUpdates.assigned_staff_id = updates.assignedStaffId;
+    if (updates.estimatedPowerSaved !== undefined) dbUpdates.estimated_power_saved = updates.estimatedPowerSaved;
+    if (updates.estimatedMoneySaved !== undefined) dbUpdates.estimated_money_saved = updates.estimatedMoneySaved;
+
+    const { error } = await supabase
+      .from('issues')
+      .update(dbUpdates)
+      .eq('id', id);
+
+    if (error) {
+      console.error('Error updating issue:', error);
+      throw error;
+    }
+
+    await fetchIssues();
   };
 
   const getIssuesByReporter = (reporterId: string) => {
@@ -166,15 +176,44 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
       return acc;
     }, {} as Record<IssueType, number>);
 
+    // Top problem locations
+    const locationCounts = issues.reduce((acc, issue) => {
+      acc[issue.location] = (acc[issue.location] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    
+    const byLocation = Object.entries(locationCounts)
+      .map(([location, count]) => ({ location, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
     const estimatedTotalSavings = issues
       .filter(i => i.status === 'fixed')
       .reduce((sum, i) => sum + (i.estimatedMoneySaved || 0), 0);
 
-    return { totalOpen, byStatus, bySeverity, byIssueType, estimatedTotalSavings };
+    // Calculate average resolution time for fixed issues
+    const fixedIssues = issues.filter(i => i.status === 'fixed');
+    const averageResolutionTime = fixedIssues.length > 0
+      ? fixedIssues.reduce((sum, i) => {
+          const resolutionTime = i.updatedAt.getTime() - i.createdAt.getTime();
+          return sum + resolutionTime;
+        }, 0) / fixedIssues.length / (1000 * 60 * 60 * 24) // Convert to days
+      : 0;
+
+    return { totalOpen, byStatus, bySeverity, byIssueType, byLocation, estimatedTotalSavings, averageResolutionTime };
   };
 
   return (
-    <IssuesContext.Provider value={{ issues, addIssue, updateIssue, getIssuesByReporter, getIssuesByStaff, getAnalytics }}>
+    <IssuesContext.Provider value={{ 
+      issues, 
+      isLoading, 
+      addIssue, 
+      updateIssue, 
+      getIssuesByReporter, 
+      getIssuesByStaff, 
+      getAnalytics,
+      refetch: fetchIssues 
+    }}>
       {children}
     </IssuesContext.Provider>
   );

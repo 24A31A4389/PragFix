@@ -8,12 +8,20 @@ import { useIssues } from '@/contexts/IssuesContext';
 
 export default function StudentPortal() {
   const { user, profile } = useAuth();
-  const { issues, getIssuesByReporter } = useIssues();
+  const { issues, isLoading, getIssuesByReporter } = useIssues();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const myIssues = user ? getIssuesByReporter(user.id) : [];
   const fixedCount = myIssues.filter(i => i.status === 'fixed').length;
   const totalSavings = myIssues.reduce((sum, i) => sum + (i.estimatedMoneySaved || 0), 0);
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
