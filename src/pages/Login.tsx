@@ -31,15 +31,51 @@ export default function Login() {
         if (error.message.includes('Invalid login credentials')) {
           toast.error('Invalid email or password. Please try again.');
         } else if (error.message.includes('Email not confirmed')) {
-          toast.error('Please confirm your email before logging in.');
+          toast.error('Please verify your email before logging in. Check your inbox for the verification link.', {
+            action: {
+              label: 'Resend',
+              onClick: async () => {
+                const { error: resendError } = await supabase.auth.resend({
+                  type: 'signup',
+                  email: email,
+                });
+                if (resendError) {
+                  toast.error('Failed to resend verification email.');
+                } else {
+                  toast.success('Verification email sent! Check your inbox.');
+                }
+              },
+            },
+          });
         } else {
           toast.error(error.message || 'Login failed. Please try again.');
         }
         return;
       }
       
-      // Fetch user roles to determine redirect
+      // Check if email is verified
       const { data: { user } } = await supabase.auth.getUser();
+      if (user && !user.email_confirmed_at) {
+        await supabase.auth.signOut();
+        toast.error('Please verify your email before logging in. Check your inbox for the verification link.', {
+          action: {
+            label: 'Resend',
+            onClick: async () => {
+              const { error: resendError } = await supabase.auth.resend({
+                type: 'signup',
+                email: email,
+              });
+              if (resendError) {
+                toast.error('Failed to resend verification email.');
+              } else {
+                toast.success('Verification email sent! Check your inbox.');
+              }
+            },
+          },
+        });
+        return;
+      }
+      
       if (user) {
         const { data: rolesData } = await supabase
           .from('user_roles')
