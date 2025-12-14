@@ -18,6 +18,7 @@ interface AuthContextType {
   profile: Profile | null;
   roles: AppRole[];
   isLoading: boolean;
+  isRolesLoading: boolean;
   login: (email: string, password: string) => Promise<{ error: Error | null }>;
   register: (name: string, email: string, password: string) => Promise<{ error: Error | null }>;
   logout: () => Promise<void>;
@@ -31,32 +32,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRolesLoading, setIsRolesLoading] = useState(false);
 
   const fetchUserData = async (userId: string) => {
-    // Fetch profile
-    const { data: profileData } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
-    
-    if (profileData) {
-      setProfile({
-        id: profileData.id,
-        name: profileData.name,
-        email: profileData.email,
-        staff_role: profileData.staff_role as StaffRole | null,
-      });
-    }
+    setIsRolesLoading(true);
+    try {
+      // Fetch profile
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+      
+      if (profileData) {
+        setProfile({
+          id: profileData.id,
+          name: profileData.name,
+          email: profileData.email,
+          staff_role: profileData.staff_role as StaffRole | null,
+        });
+      }
 
-    // Fetch roles
-    const { data: rolesData } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', userId);
-    
-    if (rolesData) {
-      setRoles(rolesData.map(r => r.role as AppRole));
+      // Fetch roles
+      const { data: rolesData } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId);
+      
+      if (rolesData) {
+        setRoles(rolesData.map(r => r.role as AppRole));
+      }
+    } finally {
+      setIsRolesLoading(false);
     }
   };
 
@@ -134,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, roles, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, session, profile, roles, isLoading, isRolesLoading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );
