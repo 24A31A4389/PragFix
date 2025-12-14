@@ -17,14 +17,17 @@ import {
   MapPin,
   Timer,
   UserCheck,
+  ClipboardList,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useIssues } from '@/contexts/IssuesContext';
+import { UserManagement } from '@/components/admin/UserManagement';
 import { issueTypeConfig, severityConfig, statusConfig, IssueStatus, IssueSeverity, IssueType, Issue, StaffRole } from '@/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -138,6 +141,19 @@ export default function AdminDashboard() {
       </div>
 
       <div className="container mx-auto px-4 py-8">
+        <Tabs defaultValue="issues" className="space-y-6">
+          <TabsList className="grid w-full max-w-md grid-cols-2">
+            <TabsTrigger value="issues" className="flex items-center gap-2">
+              <ClipboardList className="h-4 w-4" />
+              Issues
+            </TabsTrigger>
+            <TabsTrigger value="users" className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              Users
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="issues" className="space-y-8">
         {/* Stats Grid */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Card className="border-l-4 border-l-warning">
@@ -466,10 +482,14 @@ export default function AdminDashboard() {
               </p>
             </div>
           )}
-        </div>
-      </div>
+          </div>
+          </TabsContent>
 
-      {/* Assignment Dialog */}
+          <TabsContent value="users">
+            <UserManagement />
+          </TabsContent>
+        </Tabs>
+      </div>
       <Dialog open={!!selectedIssue} onOpenChange={(open) => !open && setSelectedIssue(null)}>
         <DialogContent>
           <DialogHeader>
