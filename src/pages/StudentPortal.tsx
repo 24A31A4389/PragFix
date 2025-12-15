@@ -12,8 +12,9 @@ export default function StudentPortal() {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const myIssues = user ? getIssuesByReporter(user.id) : [];
-  const fixedCount = myIssues.filter(i => i.status === 'fixed').length;
-  const totalSavings = myIssues.reduce((sum, i) => sum + (i.estimatedMoneySaved || 0), 0);
+  const myFixedIssues = myIssues.filter(i => i.status === 'fixed');
+  const fixedCount = myFixedIssues.length;
+  const totalSavings = myFixedIssues.reduce((sum, i) => sum + (i.estimatedMoneySaved || 0), 0);
 
   if (isLoading) {
     return (
