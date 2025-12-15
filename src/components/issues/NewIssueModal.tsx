@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, QrCode, X, Camera } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, QrCode, X, Camera, Upload } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,7 @@ import { useIssues } from '@/contexts/IssuesContext';
 import { IssueType, IssueSeverity, issueTypeConfig, severityConfig } from '@/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
 
 const iconMap = {
   Wrench,
@@ -35,6 +36,34 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
   const [severity, setSeverity] = useState<IssueSeverity>('medium');
   const [description, setDescription] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error('File size must be less than 5MB');
+        return;
+      }
+      setPhotoFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPhotoPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removePhoto = () => {
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const handleScanQR = () => {
     // Demo: simulate QR scan
@@ -52,6 +81,30 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
 
     setIsSubmitting(true);
     try {
+      let photoUrl: string | undefined;
+
+      // Upload photo if selected
+      if (photoFile) {
+        setIsUploading(true);
+        const fileExt = photoFile.name.split('.').pop();
+        const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+        
+        const { error: uploadError } = await supabase.storage
+          .from('issue-photos')
+          .upload(fileName, photoFile);
+
+        if (uploadError) {
+          throw new Error('Failed to upload photo');
+        }
+
+        const { data: urlData } = supabase.storage
+          .from('issue-photos')
+          .getPublicUrl(fileName);
+
+        photoUrl = urlData.publicUrl;
+        setIsUploading(false);
+      }
+
       await addIssue({
         location,
         issueType,
@@ -59,6 +112,7 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
         description,
         isAnonymous,
         reporterId: isAnonymous ? undefined : user?.id,
+        photoUrl,
       });
 
       toast.success('Issue reported successfully! 🎉');
@@ -70,10 +124,13 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
       setSeverity('medium');
       setDescription('');
       setIsAnonymous(false);
+      setPhotoFile(null);
+      setPhotoPreview(null);
     } catch (error) {
       toast.error('Failed to submit report. Please try again.');
     } finally {
       setIsSubmitting(false);
+      setIsUploading(false);
     }
   };
 
@@ -175,12 +232,40 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
           {/* Photo Upload */}
           <div className="space-y-2">
             <Label>Photo (optional)</Label>
-            <div className="flex items-center justify-center rounded-xl border-2 border-dashed border-border p-6 transition-colors hover:border-accent/50 hover:bg-muted/50">
-              <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                <Camera className="h-8 w-8" />
-                <span className="text-sm">Click to upload or drag and drop</span>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept="image/*"
+              className="hidden"
+            />
+            {photoPreview ? (
+              <div className="relative">
+                <img
+                  src={photoPreview}
+                  alt="Preview"
+                  className="w-full h-48 object-cover rounded-xl"
+                />
+                <button
+                  onClick={removePhoto}
+                  className="absolute top-2 right-2 p-1 bg-destructive text-destructive-foreground rounded-full hover:bg-destructive/90"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-            </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full flex items-center justify-center rounded-xl border-2 border-dashed border-border p-6 transition-colors hover:border-accent/50 hover:bg-muted/50 cursor-pointer"
+              >
+                <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                  <Upload className="h-8 w-8" />
+                  <span className="text-sm">Click to upload photo</span>
+                  <span className="text-xs">Max 5MB</span>
+                </div>
+              </button>
+            )}
           </div>
 
           {/* Anonymous Toggle */}
@@ -197,9 +282,8 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button variant="accent" onClick={handleSubmit} className="px-8" disabled={isSubmitting}>
-              {isSubmitting ? 'Submitting...' : 'Submit Report'}
-              Submit Report
+            <Button variant="accent" onClick={handleSubmit} className="px-8" disabled={isSubmitting || isUploading}>
+              {isUploading ? 'Uploading...' : isSubmitting ? 'Submitting...' : 'Submit Report'}
             </Button>
           </div>
         </div>
