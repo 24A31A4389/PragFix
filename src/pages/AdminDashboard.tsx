@@ -406,6 +406,15 @@ export default function AdminDashboard() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredIssues.map(issue => (
               <Card key={issue.id} className="overflow-hidden">
+                {issue.photoUrl && (
+                  <div className="relative h-40 w-full overflow-hidden bg-muted">
+                    <img 
+                      src={issue.photoUrl} 
+                      alt={issue.title}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                )}
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-base font-semibold line-clamp-2">{issue.title}</CardTitle>
