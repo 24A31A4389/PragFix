@@ -28,60 +28,74 @@ export function IssueCard({ issue, onClick, showReporter = false }: IssueCardPro
     <div
       onClick={onClick}
       className={cn(
-        'group cursor-pointer rounded-xl border border-border bg-card p-4 shadow-card transition-all duration-200',
+        'group cursor-pointer rounded-xl border border-border bg-card shadow-card transition-all duration-200 overflow-hidden',
         'hover:shadow-card-hover hover:border-accent/30 hover:-translate-y-0.5',
         'animate-fade-in'
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className={cn('rounded-lg bg-muted p-2.5', typeConfig.color)}>
-            <IconComponent className="h-5 w-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-foreground line-clamp-1 group-hover:text-accent transition-colors">
-              {issue.title}
-            </h3>
-            <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-              <MapPin className="h-3.5 w-3.5" />
-              <span className="line-clamp-1">{issue.location}</span>
+      {/* Photo */}
+      {issue.photoUrl && (
+        <div className="relative h-40 w-full overflow-hidden">
+          <img
+            src={issue.photoUrl}
+            alt={issue.title}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-card/80 to-transparent" />
+        </div>
+      )}
+
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className={cn('rounded-lg bg-muted p-2.5', typeConfig.color)}>
+              <IconComponent className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="font-semibold text-foreground line-clamp-1 group-hover:text-accent transition-colors">
+                {issue.title}
+              </h3>
+              <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                <MapPin className="h-3.5 w-3.5" />
+                <span className="line-clamp-1">{issue.location}</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex flex-col items-end gap-2">
-          <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', sevConfig.bgColor, sevConfig.color)}>
-            {sevConfig.label}
-          </span>
-          <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', statConfig.bgColor, statConfig.color)}>
-            {statConfig.label}
-          </span>
-        </div>
-      </div>
-
-      <p className="mt-3 text-sm text-muted-foreground line-clamp-2">{issue.description}</p>
-
-      <div className="mt-4 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Clock className="h-3.5 w-3.5" />
-          <span>{formatDistanceToNow(issue.createdAt, { addSuffix: true })}</span>
-        </div>
-
-        {(issue.estimatedMoneySaved || issue.estimatedPowerSaved) && (
-          <div className="flex items-center gap-2">
-            {issue.estimatedPowerSaved && (
-              <span className="flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
-                <Lightbulb className="h-3 w-3" />
-                {issue.estimatedPowerSaved} kWh
-              </span>
-            )}
-            {issue.estimatedMoneySaved && (
-              <span className="flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
-                ${issue.estimatedMoneySaved}
-              </span>
-            )}
+          <div className="flex flex-col items-end gap-2">
+            <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', sevConfig.bgColor, sevConfig.color)}>
+              {sevConfig.label}
+            </span>
+            <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', statConfig.bgColor, statConfig.color)}>
+              {statConfig.label}
+            </span>
           </div>
-        )}
+        </div>
+
+        <p className="mt-3 text-sm text-muted-foreground line-clamp-2">{issue.description}</p>
+
+        <div className="mt-4 flex items-center justify-between">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="h-3.5 w-3.5" />
+            <span>{formatDistanceToNow(issue.createdAt, { addSuffix: true })}</span>
+          </div>
+
+          {(issue.estimatedMoneySaved || issue.estimatedPowerSaved) && (
+            <div className="flex items-center gap-2">
+              {issue.estimatedPowerSaved && (
+                <span className="flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
+                  <Lightbulb className="h-3 w-3" />
+                  {issue.estimatedPowerSaved} kWh
+                </span>
+              )}
+              {issue.estimatedMoneySaved && (
+                <span className="flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
+                  ${issue.estimatedMoneySaved}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -34,7 +34,17 @@ function TaskCard({ issue, onUpdateStatus }: { issue: Issue; onUpdateStatus: (id
   const nextStatus = getNextStatus();
 
   return (
-    <Card className="transition-all hover:shadow-lg">
+    <Card className="transition-all hover:shadow-lg overflow-hidden">
+      {/* Photo */}
+      {issue.photoUrl && (
+        <div className="relative h-40 w-full overflow-hidden">
+          <img
+            src={issue.photoUrl}
+            alt={issue.title}
+            className="h-full w-full object-cover"
+          />
+        </div>
+      )}
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
