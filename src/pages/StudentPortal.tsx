@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Plus, Wrench, Lightbulb, Droplet, CheckCircle, Clock, Leaf } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { IssueCard } from '@/components/issues/IssueCard';
@@ -10,11 +10,16 @@ export default function StudentPortal() {
   const { user, profile } = useAuth();
   const { issues, isLoading, getIssuesByReporter } = useIssues();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const myReportsRef = useRef<HTMLElement>(null);
 
   const myIssues = user ? getIssuesByReporter(user.id) : [];
   const myFixedIssues = myIssues.filter(i => i.status === 'fixed');
   const fixedCount = myFixedIssues.length;
   const totalSavings = myFixedIssues.reduce((sum, i) => sum + (i.estimatedMoneySaved || 0), 0);
+
+  const scrollToMyReports = () => {
+    myReportsRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   if (isLoading) {
     return (
@@ -70,7 +75,12 @@ export default function StudentPortal() {
                 <Plus className="mr-2 h-5 w-5 transition-transform group-hover:rotate-90" />
                 New Report
               </Button>
-              <Button variant="hero-outline" size="xl" className="border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10">
+              <Button 
+                variant="hero-outline" 
+                size="xl" 
+                className="border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10"
+                onClick={scrollToMyReports}
+              >
                 View my reports
               </Button>
             </div>
@@ -110,7 +120,7 @@ export default function StudentPortal() {
       </section>
 
       {/* My Issues Section */}
-      <section className="container mx-auto px-4 py-12">
+      <section ref={myReportsRef} className="container mx-auto px-4 py-12">
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold text-foreground">My Reports</h2>
