@@ -28,6 +28,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useIssues } from '@/contexts/IssuesContext';
 import { UserManagement } from '@/components/admin/UserManagement';
+import { AnalyticsCharts } from '@/components/admin/AnalyticsCharts';
 import { issueTypeConfig, severityConfig, statusConfig, IssueStatus, IssueSeverity, IssueType, Issue, StaffRole } from '@/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -211,6 +212,14 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Charts Section */}
+        <AnalyticsCharts 
+          byStatus={analytics.byStatus}
+          bySeverity={analytics.bySeverity}
+          byIssueType={analytics.byIssueType}
+          byLocation={analytics.byLocation}
+        />
 
         {/* Analytics Grid */}
         <div className="mt-8 grid gap-4 lg:grid-cols-3">
