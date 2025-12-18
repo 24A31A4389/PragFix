@@ -1,10 +1,11 @@
 import { useState, useRef } from 'react';
-import { Plus, Wrench, Lightbulb, Droplet, CheckCircle, Clock, Leaf } from 'lucide-react';
+import { Plus, Wrench, Lightbulb, Droplet, CheckCircle, Clock, Leaf, CalendarClock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { NewIssueModal } from '@/components/issues/NewIssueModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIssues } from '@/contexts/IssuesContext';
+import { formatDistanceToNow } from 'date-fns';
 
 export default function StudentPortal() {
   const { user, profile } = useAuth();
@@ -16,6 +17,9 @@ export default function StudentPortal() {
   const myFixedIssues = myIssues.filter(i => i.status === 'fixed');
   const fixedCount = myFixedIssues.length;
   const totalSavings = myFixedIssues.reduce((sum, i) => sum + (i.estimatedMoneySaved || 0), 0);
+  
+  // Get issues with ETA that are in progress
+  const issuesWithETA = myIssues.filter(i => i.estimatedCompletionTime && i.status !== 'fixed');
 
   const scrollToMyReports = () => {
     myReportsRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -119,6 +123,35 @@ export default function StudentPortal() {
         </div>
       </section>
 
+      {/* ETA Section - Show issues with estimated completion times */}
+      {issuesWithETA.length > 0 && (
+        <section className="container mx-auto px-4 py-8">
+          <div className="mb-6">
+            <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
+              <CalendarClock className="h-5 w-5 text-primary" />
+              Estimated Completion Times
+            </h2>
+            <p className="text-muted-foreground">Track when your reported issues will be resolved</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {issuesWithETA.map(issue => (
+              <div key={issue.id} className="rounded-xl border bg-card p-4 space-y-3">
+                <h3 className="font-medium line-clamp-1">{issue.title}</h3>
+                <p className="text-sm text-muted-foreground">{issue.location}</p>
+                <div className="flex items-center gap-2 text-sm">
+                  <CalendarClock className="h-4 w-4 text-primary" />
+                  <span className="font-medium text-primary">
+                    {issue.estimatedCompletionTime 
+                      ? formatDistanceToNow(new Date(issue.estimatedCompletionTime), { addSuffix: true })
+                      : 'Not set'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* My Issues Section */}
       <section ref={myReportsRef} className="container mx-auto px-4 py-12">
         <div className="mb-8 flex items-center justify-between">
@@ -131,7 +164,7 @@ export default function StudentPortal() {
         {myIssues.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {myIssues.map(issue => (
-              <IssueCard key={issue.id} issue={issue} />
+              <IssueCard key={issue.id} issue={issue} showETA />
             ))}
           </div>
         ) : (
@@ -162,7 +195,7 @@ export default function StudentPortal() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {issues.slice(0, 6).map(issue => (
-              <IssueCard key={issue.id} issue={issue} />
+              <IssueCard key={issue.id} issue={issue} showETA />
             ))}
           </div>
         </div>

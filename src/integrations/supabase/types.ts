@@ -19,7 +19,9 @@ export type Database = {
           assigned_role: Database["public"]["Enums"]["staff_role"] | null
           assigned_staff_id: string | null
           created_at: string
+          department: Database["public"]["Enums"]["department"] | null
           description: string | null
+          estimated_completion_time: string | null
           estimated_money_saved: number | null
           estimated_power_saved: number | null
           id: string
@@ -37,7 +39,9 @@ export type Database = {
           assigned_role?: Database["public"]["Enums"]["staff_role"] | null
           assigned_staff_id?: string | null
           created_at?: string
+          department?: Database["public"]["Enums"]["department"] | null
           description?: string | null
+          estimated_completion_time?: string | null
           estimated_money_saved?: number | null
           estimated_power_saved?: number | null
           id?: string
@@ -55,7 +59,9 @@ export type Database = {
           assigned_role?: Database["public"]["Enums"]["staff_role"] | null
           assigned_staff_id?: string | null
           created_at?: string
+          department?: Database["public"]["Enums"]["department"] | null
           description?: string | null
+          estimated_completion_time?: string | null
           estimated_money_saved?: number | null
           estimated_power_saved?: number | null
           id?: string
@@ -74,6 +80,7 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          department: Database["public"]["Enums"]["department"] | null
           email: string
           id: string
           name: string
@@ -82,6 +89,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          department?: Database["public"]["Enums"]["department"] | null
           email: string
           id: string
           name: string
@@ -90,6 +98,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          department?: Database["public"]["Enums"]["department"] | null
           email?: string
           id?: string
           name?: string
@@ -125,6 +134,10 @@ export type Database = {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["staff_role"]
       }
+      get_user_department: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["department"]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -132,9 +145,27 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_department_admin: {
+        Args: {
+          _department: Database["public"]["Enums"]["department"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "student" | "admin" | "staff"
+      department:
+        | "cse"
+        | "cse_ai"
+        | "cse_aiml"
+        | "cse_ds"
+        | "cse_cs"
+        | "ece"
+        | "eee"
+        | "mech"
+        | "civil"
+        | "general"
       issue_severity: "low" | "medium" | "high" | "critical"
       issue_status: "submitted" | "assigned" | "in_progress" | "fixed"
       issue_type:
@@ -278,6 +309,18 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["student", "admin", "staff"],
+      department: [
+        "cse",
+        "cse_ai",
+        "cse_aiml",
+        "cse_ds",
+        "cse_cs",
+        "ece",
+        "eee",
+        "mech",
+        "civil",
+        "general",
+      ],
       issue_severity: ["low", "medium", "high", "critical"],
       issue_status: ["submitted", "assigned", "in_progress", "fixed"],
       issue_type: [
