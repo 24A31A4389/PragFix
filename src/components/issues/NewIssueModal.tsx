@@ -11,7 +11,7 @@ import { useIssues } from '@/contexts/IssuesContext';
 import { IssueType, IssueSeverity, issueTypeConfig, severityConfig } from '@/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { uploadIssuePhoto } from '@/utils/storage';
 
 const iconMap = {
   Wrench,
@@ -118,22 +118,8 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
       // Upload photo if selected
       if (photoFile) {
         setIsUploading(true);
-        const fileExt = photoFile.name.split('.').pop();
-        const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-        
-        const { error: uploadError } = await supabase.storage
-          .from('issue-photos')
-          .upload(fileName, photoFile);
-
-        if (uploadError) {
-          throw new Error('Failed to upload photo');
-        }
-
-        const { data: urlData } = supabase.storage
-          .from('issue-photos')
-          .getPublicUrl(fileName);
-
-        photoUrl = urlData.publicUrl;
+        // Store just the filename, not the full URL
+        photoUrl = await uploadIssuePhoto(photoFile);
         setIsUploading(false);
       }
 

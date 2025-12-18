@@ -1,7 +1,9 @@
+import { useState, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, MapPin, Clock, CalendarClock } from 'lucide-react';
 import { Issue, issueTypeConfig, severityConfig, statusConfig } from '@/types';
 import { cn } from '@/lib/utils';
+import { getSignedPhotoUrl } from '@/utils/storage';
 
 const iconMap = {
   Wrench,
@@ -20,12 +22,19 @@ interface IssueCardProps {
 }
 
 export function IssueCard({ issue, onClick, showReporter = false, showETA = false }: IssueCardProps) {
+  const [signedPhotoUrl, setSignedPhotoUrl] = useState<string | undefined>(undefined);
   const hasETA = issue.estimatedCompletionTime && issue.status !== 'fixed';
   const isOverdue = hasETA && new Date(issue.estimatedCompletionTime!) < new Date();
   const typeConfig = issueTypeConfig[issue.issueType];
   const sevConfig = severityConfig[issue.severity];
   const statConfig = statusConfig[issue.status];
   const IconComponent = iconMap[typeConfig.icon as keyof typeof iconMap];
+
+  useEffect(() => {
+    if (issue.photoUrl) {
+      getSignedPhotoUrl(issue.photoUrl).then(setSignedPhotoUrl);
+    }
+  }, [issue.photoUrl]);
 
   return (
     <div
@@ -38,10 +47,10 @@ export function IssueCard({ issue, onClick, showReporter = false, showETA = fals
       )}
     >
       {/* Photo */}
-      {issue.photoUrl && (
+      {signedPhotoUrl && (
         <div className="relative h-40 w-full overflow-hidden">
           <img
-            src={issue.photoUrl}
+            src={signedPhotoUrl}
             alt={issue.title}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
