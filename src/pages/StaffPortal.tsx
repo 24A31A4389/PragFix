@@ -1,11 +1,11 @@
-import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, CheckCircle, Play, Clock } from 'lucide-react';
+import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, CheckCircle, Play, Clock, CalendarClock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIssues } from '@/contexts/IssuesContext';
 import { issueTypeConfig, severityConfig, statusConfig, Issue } from '@/types';
 import { cn } from '@/lib/utils';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, format } from 'date-fns';
 import { toast } from 'sonner';
 
 const iconMap = {
@@ -33,8 +33,10 @@ function TaskCard({ issue, onUpdateStatus }: { issue: Issue; onUpdateStatus: (id
 
   const nextStatus = getNextStatus();
 
+  const isOverdue = issue.estimatedCompletionTime && new Date(issue.estimatedCompletionTime) < new Date() && issue.status !== 'fixed';
+
   return (
-    <Card className="transition-all hover:shadow-lg overflow-hidden">
+    <Card className={cn("transition-all hover:shadow-lg overflow-hidden", isOverdue && "border-destructive")}>
       {/* Photo */}
       {issue.photoUrl && (
         <div className="relative h-40 w-full overflow-hidden">
@@ -63,6 +65,20 @@ function TaskCard({ issue, onUpdateStatus }: { issue: Issue; onUpdateStatus: (id
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">{issue.description}</p>
+        
+        {/* Estimated Completion Time */}
+        {issue.estimatedCompletionTime && (
+          <div className={cn(
+            "flex items-center gap-2 rounded-lg p-2 text-sm",
+            isOverdue ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"
+          )}>
+            <CalendarClock className="h-4 w-4" />
+            <span>
+              {isOverdue ? 'Overdue: ' : 'ETA: '}
+              {formatDistanceToNow(new Date(issue.estimatedCompletionTime), { addSuffix: true })}
+            </span>
+          </div>
+        )}
         
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -113,6 +129,13 @@ export default function StaffPortal() {
   const pendingTasks = myTasks.filter(i => i.status === 'assigned');
   const inProgressTasks = myTasks.filter(i => i.status === 'in_progress');
   const completedTasks = myTasks.filter(i => i.status === 'fixed');
+  
+  // Count overdue tasks
+  const overdueTasks = myTasks.filter(
+    i => i.estimatedCompletionTime && 
+    new Date(i.estimatedCompletionTime) < new Date() && 
+    i.status !== 'fixed'
+  );
 
   const handleUpdateStatus = (id: string, status: Issue['status']) => {
     updateIssue(id, { status });
@@ -144,7 +167,7 @@ export default function StaffPortal() {
 
       <div className="container mx-auto px-4 py-8">
         {/* Stats */}
-        <div className="mb-8 grid gap-4 sm:grid-cols-3">
+        <div className="mb-8 grid gap-4 sm:grid-cols-4">
           <Card className="border-l-4 border-l-blue-500">
             <CardContent className="flex items-center gap-4 p-4">
               <div className="rounded-lg bg-blue-100 p-3">
@@ -178,6 +201,19 @@ export default function StaffPortal() {
               </div>
             </CardContent>
           </Card>
+          {overdueTasks.length > 0 && (
+            <Card className="border-l-4 border-l-red-500">
+              <CardContent className="flex items-center gap-4 p-4">
+                <div className="rounded-lg bg-red-100 p-3">
+                  <CalendarClock className="h-6 w-6 text-red-600" />
+                </div>
+                <div>
+                  <p className="text-3xl font-bold">{overdueTasks.length}</p>
+                  <p className="text-sm text-muted-foreground">Overdue</p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Task Sections */}

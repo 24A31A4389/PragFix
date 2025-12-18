@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { Issue, IssueType, IssueSeverity, IssueStatus, StaffRole } from '@/types';
+import { Issue, IssueType, IssueSeverity, IssueStatus, StaffRole, Department, getDepartmentFromLocation } from '@/types';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './AuthContext';
 
@@ -10,7 +10,8 @@ interface IssuesContextType {
   updateIssue: (id: string, updates: Partial<Issue>) => Promise<void>;
   getIssuesByReporter: (reporterId: string) => Issue[];
   getIssuesByStaff: (staffId: string, staffRole: StaffRole) => Issue[];
-  getAnalytics: () => IssueAnalytics;
+  getIssuesByDepartment: (department: Department) => Issue[];
+  getAnalytics: (department?: Department) => IssueAnalytics;
   refetch: () => Promise<void>;
 }
 
@@ -20,6 +21,7 @@ interface IssueAnalytics {
   bySeverity: Record<IssueSeverity, number>;
   byIssueType: Record<IssueType, number>;
   byLocation: { location: string; count: number }[];
+  byDepartment: Record<Department, number>;
   estimatedTotalSavings: number;
   averageResolutionTime: number;
 }
@@ -58,6 +60,8 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
         assignedStaffId: row.assigned_staff_id || undefined,
         estimatedPowerSaved: row.estimated_power_saved || undefined,
         estimatedMoneySaved: row.estimated_money_saved || undefined,
+        department: (row.department as Department) || getDepartmentFromLocation(row.location),
+        estimatedCompletionTime: row.estimated_completion_time ? new Date(row.estimated_completion_time) : undefined,
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at),
       }));
@@ -101,6 +105,7 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
 
   const addIssue = async (issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'title' | 'status'>) => {
     const title = `${issueData.issueType.charAt(0).toUpperCase() + issueData.issueType.slice(1)} issue – ${issueData.location}`;
+    const department = issueData.department || getDepartmentFromLocation(issueData.location);
     
     const { error } = await supabase
       .from('issues')
@@ -114,6 +119,7 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
         is_anonymous: issueData.isAnonymous,
         reporter_id: issueData.isAnonymous ? null : issueData.reporterId,
         status: 'submitted',
+        department,
       });
 
     if (error) {
@@ -133,6 +139,12 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
     if (updates.assignedStaffId) dbUpdates.assigned_staff_id = updates.assignedStaffId;
     if (updates.estimatedPowerSaved !== undefined) dbUpdates.estimated_power_saved = updates.estimatedPowerSaved;
     if (updates.estimatedMoneySaved !== undefined) dbUpdates.estimated_money_saved = updates.estimatedMoneySaved;
+    if (updates.department) dbUpdates.department = updates.department;
+    if (updates.estimatedCompletionTime !== undefined) {
+      dbUpdates.estimated_completion_time = updates.estimatedCompletionTime 
+        ? updates.estimatedCompletionTime.toISOString() 
+        : null;
+    }
 
     const { error } = await supabase
       .from('issues')
@@ -157,27 +169,35 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
     );
   };
 
-  const getAnalytics = (): IssueAnalytics => {
-    const openStatuses: IssueStatus[] = ['submitted', 'assigned', 'in_progress'];
-    const totalOpen = issues.filter(i => openStatuses.includes(i.status)).length;
+  const getIssuesByDepartment = (department: Department) => {
+    return issues.filter(issue => issue.department === department);
+  };
 
-    const byStatus = issues.reduce((acc, issue) => {
+  const getAnalytics = (department?: Department): IssueAnalytics => {
+    const filteredIssues = department 
+      ? issues.filter(i => i.department === department)
+      : issues;
+
+    const openStatuses: IssueStatus[] = ['submitted', 'assigned', 'in_progress'];
+    const totalOpen = filteredIssues.filter(i => openStatuses.includes(i.status)).length;
+
+    const byStatus = filteredIssues.reduce((acc, issue) => {
       acc[issue.status] = (acc[issue.status] || 0) + 1;
       return acc;
     }, {} as Record<IssueStatus, number>);
 
-    const bySeverity = issues.reduce((acc, issue) => {
+    const bySeverity = filteredIssues.reduce((acc, issue) => {
       acc[issue.severity] = (acc[issue.severity] || 0) + 1;
       return acc;
     }, {} as Record<IssueSeverity, number>);
 
-    const byIssueType = issues.reduce((acc, issue) => {
+    const byIssueType = filteredIssues.reduce((acc, issue) => {
       acc[issue.issueType] = (acc[issue.issueType] || 0) + 1;
       return acc;
     }, {} as Record<IssueType, number>);
 
     // Top problem locations
-    const locationCounts = issues.reduce((acc, issue) => {
+    const locationCounts = filteredIssues.reduce((acc, issue) => {
       acc[issue.location] = (acc[issue.location] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
@@ -187,12 +207,19 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
-    const estimatedTotalSavings = issues
+    // By department (for super admin)
+    const byDepartment = issues.reduce((acc, issue) => {
+      const dept = issue.department || 'general';
+      acc[dept] = (acc[dept] || 0) + 1;
+      return acc;
+    }, {} as Record<Department, number>);
+
+    const estimatedTotalSavings = filteredIssues
       .filter(i => i.status === 'fixed')
       .reduce((sum, i) => sum + (i.estimatedMoneySaved || 0), 0);
 
     // Calculate average resolution time for fixed issues
-    const fixedIssues = issues.filter(i => i.status === 'fixed');
+    const fixedIssues = filteredIssues.filter(i => i.status === 'fixed');
     const averageResolutionTime = fixedIssues.length > 0
       ? fixedIssues.reduce((sum, i) => {
           const resolutionTime = i.updatedAt.getTime() - i.createdAt.getTime();
@@ -200,7 +227,7 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
         }, 0) / fixedIssues.length / (1000 * 60 * 60 * 24) // Convert to days
       : 0;
 
-    return { totalOpen, byStatus, bySeverity, byIssueType, byLocation, estimatedTotalSavings, averageResolutionTime };
+    return { totalOpen, byStatus, bySeverity, byIssueType, byLocation, byDepartment, estimatedTotalSavings, averageResolutionTime };
   };
 
   return (
@@ -210,7 +237,8 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
       addIssue, 
       updateIssue, 
       getIssuesByReporter, 
-      getIssuesByStaff, 
+      getIssuesByStaff,
+      getIssuesByDepartment,
       getAnalytics,
       refetch: fetchIssues 
     }}>

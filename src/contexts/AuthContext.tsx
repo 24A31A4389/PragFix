@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { Department } from '@/types';
 
 type AppRole = 'student' | 'admin' | 'staff';
 type StaffRole = 'electrician' | 'plumber' | 'housekeeping' | 'carpenter' | 'security';
@@ -10,6 +11,7 @@ interface Profile {
   name: string;
   email: string;
   staff_role?: StaffRole | null;
+  department?: Department | null;
 }
 
 interface AuthContextType {
@@ -19,6 +21,7 @@ interface AuthContextType {
   roles: AppRole[];
   isLoading: boolean;
   isRolesLoading: boolean;
+  isSuperAdmin: boolean;
   login: (email: string, password: string) => Promise<{ error: Error | null }>;
   register: (name: string, email: string, password: string) => Promise<{ error: Error | null }>;
   logout: () => Promise<void>;
@@ -33,6 +36,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRolesLoading, setIsRolesLoading] = useState(false);
+
+  // Super admin is an admin without a specific department assigned
+  const isSuperAdmin = roles.includes('admin') && !profile?.department;
 
   const fetchUserData = async (userId: string) => {
     setIsRolesLoading(true);
@@ -50,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           name: profileData.name,
           email: profileData.email,
           staff_role: profileData.staff_role as StaffRole | null,
+          department: profileData.department as Department | null,
         });
       }
 
@@ -141,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, roles, isLoading, isRolesLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, session, profile, roles, isLoading, isRolesLoading, isSuperAdmin, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );
