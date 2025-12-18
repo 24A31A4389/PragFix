@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from 'date-fns';
-import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, MapPin, Clock } from 'lucide-react';
+import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, MapPin, Clock, CalendarClock } from 'lucide-react';
 import { Issue, issueTypeConfig, severityConfig, statusConfig } from '@/types';
 import { cn } from '@/lib/utils';
 
@@ -16,9 +16,12 @@ interface IssueCardProps {
   issue: Issue;
   onClick?: () => void;
   showReporter?: boolean;
+  showETA?: boolean;
 }
 
-export function IssueCard({ issue, onClick, showReporter = false }: IssueCardProps) {
+export function IssueCard({ issue, onClick, showReporter = false, showETA = false }: IssueCardProps) {
+  const hasETA = issue.estimatedCompletionTime && issue.status !== 'fixed';
+  const isOverdue = hasETA && new Date(issue.estimatedCompletionTime!) < new Date();
   const typeConfig = issueTypeConfig[issue.issueType];
   const sevConfig = severityConfig[issue.severity];
   const statConfig = statusConfig[issue.status];
@@ -30,7 +33,8 @@ export function IssueCard({ issue, onClick, showReporter = false }: IssueCardPro
       className={cn(
         'group cursor-pointer rounded-xl border border-border bg-card shadow-card transition-all duration-200 overflow-hidden',
         'hover:shadow-card-hover hover:border-accent/30 hover:-translate-y-0.5',
-        'animate-fade-in'
+        'animate-fade-in',
+        isOverdue && 'border-destructive/50'
       )}
     >
       {/* Photo */}
@@ -73,6 +77,20 @@ export function IssueCard({ issue, onClick, showReporter = false }: IssueCardPro
         </div>
 
         <p className="mt-3 text-sm text-muted-foreground line-clamp-2">{issue.description}</p>
+
+        {/* ETA Display */}
+        {showETA && hasETA && (
+          <div className={cn(
+            "mt-3 flex items-center gap-2 rounded-lg p-2 text-sm",
+            isOverdue ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"
+          )}>
+            <CalendarClock className="h-4 w-4" />
+            <span>
+              {isOverdue ? 'Overdue: ' : 'ETA: '}
+              {formatDistanceToNow(new Date(issue.estimatedCompletionTime!), { addSuffix: true })}
+            </span>
+          </div>
+        )}
 
         <div className="mt-4 flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
