@@ -4,18 +4,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Camera, X, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { parseQRLocation, Department } from '@/types';
 
 interface QRScannerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onScan: (location: string) => void;
-}
-
-interface QRLocationData {
-  location: string;
-  building?: string;
-  floor?: string;
-  room?: string;
+  onScan: (location: string, department?: Department) => void;
 }
 
 export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
@@ -42,23 +36,21 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
   }, []);
 
   const handleScanSuccess = useCallback((decodedText: string) => {
-    try {
-      // Try to parse as JSON (for structured QR codes)
-      const data: QRLocationData = JSON.parse(decodedText);
-      const location = data.location || `${data.building || ''} ${data.floor || ''} ${data.room || ''}`.trim();
-      
-      if (location) {
-        stopScanner();
-        onScan(location);
-        onOpenChange(false);
-      }
-    } catch {
-      // If not JSON, treat as plain text location
-      if (decodedText.trim()) {
-        stopScanner();
-        onScan(decodedText.trim());
-        onOpenChange(false);
-      }
+    // First try to parse as department code format (e.g., "CS-101", "AI-205")
+    const parsed = parseQRLocation(decodedText);
+    
+    if (parsed) {
+      stopScanner();
+      onScan(parsed.location, parsed.department);
+      onOpenChange(false);
+      return;
+    }
+    
+    // Fallback: treat as plain text location
+    if (decodedText.trim()) {
+      stopScanner();
+      onScan(decodedText.trim());
+      onOpenChange(false);
     }
   }, [onScan, onOpenChange, stopScanner]);
 
