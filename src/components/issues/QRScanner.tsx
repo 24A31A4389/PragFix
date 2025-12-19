@@ -25,11 +25,25 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open && containerRef.current) {
-      startScanner();
+    let mounted = true;
+    
+    if (open) {
+      // Delay to ensure the DOM element is ready
+      const timer = setTimeout(() => {
+        if (mounted && document.getElementById('qr-reader')) {
+          startScanner();
+        }
+      }, 300);
+      
+      return () => {
+        mounted = false;
+        clearTimeout(timer);
+        stopScanner();
+      };
     }
-
+    
     return () => {
+      mounted = false;
       stopScanner();
     };
   }, [open]);
