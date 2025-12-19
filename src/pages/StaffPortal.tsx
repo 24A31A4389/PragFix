@@ -1,12 +1,16 @@
-import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, CheckCircle, Play, Clock, CalendarClock } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, CheckCircle, Play, Clock, CalendarClock, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIssues } from '@/contexts/IssuesContext';
 import { issueTypeConfig, severityConfig, statusConfig, Issue } from '@/types';
 import { cn } from '@/lib/utils';
-import { formatDistanceToNow, format } from 'date-fns';
+import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
+import { LocationBadge } from '@/components/ui/location-badge';
+import { staffRoleConfig } from '@/utils/issueMapping';
+import { getSignedPhotoUrl } from '@/utils/storage';
 
 const iconMap = {
   Wrench,
@@ -18,6 +22,7 @@ const iconMap = {
 };
 
 function TaskCard({ issue, onUpdateStatus }: { issue: Issue; onUpdateStatus: (id: string, status: Issue['status']) => void }) {
+  const [signedPhotoUrl, setSignedPhotoUrl] = useState<string | undefined>(undefined);
   const typeConfig = issueTypeConfig[issue.issueType];
   const sevConfig = severityConfig[issue.severity];
   const statConfig = statusConfig[issue.status];
@@ -25,6 +30,7 @@ function TaskCard({ issue, onUpdateStatus }: { issue: Issue; onUpdateStatus: (id
 
   const getNextStatus = (): Issue['status'] | null => {
     switch (issue.status) {
+      case 'submitted': return 'in_progress';
       case 'assigned': return 'in_progress';
       case 'in_progress': return 'fixed';
       default: return null;
@@ -35,13 +41,19 @@ function TaskCard({ issue, onUpdateStatus }: { issue: Issue; onUpdateStatus: (id
 
   const isOverdue = issue.estimatedCompletionTime && new Date(issue.estimatedCompletionTime) < new Date() && issue.status !== 'fixed';
 
+  useEffect(() => {
+    if (issue.photoUrl) {
+      getSignedPhotoUrl(issue.photoUrl).then(setSignedPhotoUrl);
+    }
+  }, [issue.photoUrl]);
+
   return (
     <Card className={cn("transition-all hover:shadow-lg overflow-hidden", isOverdue && "border-destructive")}>
       {/* Photo */}
-      {issue.photoUrl && (
+      {signedPhotoUrl && (
         <div className="relative h-40 w-full overflow-hidden">
           <img
-            src={issue.photoUrl}
+            src={signedPhotoUrl}
             alt={issue.title}
             className="h-full w-full object-cover"
           />
@@ -55,7 +67,11 @@ function TaskCard({ issue, onUpdateStatus }: { issue: Issue; onUpdateStatus: (id
             </div>
             <div>
               <CardTitle className="text-base">{issue.title}</CardTitle>
-              <p className="text-sm text-muted-foreground">{issue.location}</p>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <MapPin className="h-3.5 w-3.5" />
+                <span>{issue.location}</span>
+                <LocationBadge source={issue.locationSource} />
+              </div>
             </div>
           </div>
           <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', sevConfig.bgColor, sevConfig.color)}>
@@ -156,9 +172,11 @@ export default function StaffPortal() {
               <Wrench className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">My Tasks</h1>
+              <h1 className="text-2xl font-bold text-foreground">
+                {staffRole ? `${staffRoleConfig[staffRole]?.department || 'My'} Department` : 'My Tasks'}
+              </h1>
               <p className="text-muted-foreground capitalize">
-                {staffRole ? `${staffRole} · ${profile?.name || 'Staff'}` : 'Staff Portal'}
+                {staffRole ? `${staffRoleConfig[staffRole]?.label || staffRole} · ${profile?.name || 'Staff'}` : 'Staff Portal'}
               </p>
             </div>
           </div>

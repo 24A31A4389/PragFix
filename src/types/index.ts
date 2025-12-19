@@ -16,11 +16,13 @@ export interface User {
 export type IssueType = 'equipment' | 'wastage' | 'leak' | 'hygiene' | 'furniture' | 'security';
 export type IssueSeverity = 'low' | 'medium' | 'high' | 'critical';
 export type IssueStatus = 'submitted' | 'assigned' | 'in_progress' | 'fixed';
+export type LocationSource = 'qr' | 'manual';
 
 export interface Issue {
   id: string;
   title: string;
   location: string;
+  locationSource: LocationSource;
   issueType: IssueType;
   severity: IssueSeverity;
   description: string;
