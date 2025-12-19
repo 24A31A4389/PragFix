@@ -40,17 +40,30 @@ export interface Issue {
   updatedAt: Date;
 }
 
-export const departmentConfig: Record<Department, { label: string; buildings: string[] }> = {
-  cse: { label: 'CSE', buildings: ['CSE Block', 'CSE Building', 'Computer Science'] },
-  cse_ai: { label: 'CSE (AI)', buildings: ['AI Block', 'AI Building'] },
-  cse_aiml: { label: 'CSE (AIML)', buildings: ['AIML Block', 'AIML Building'] },
-  cse_ds: { label: 'CSE (DS)', buildings: ['DS Block', 'Data Science Building'] },
-  cse_cs: { label: 'CSE (CS)', buildings: ['CS Block', 'Cyber Security Building'] },
-  ece: { label: 'ECE', buildings: ['ECE Block', 'ECE Building', 'Electronics'] },
-  eee: { label: 'EEE', buildings: ['EEE Block', 'EEE Building', 'Electrical'] },
-  mech: { label: 'MECH', buildings: ['Mech Block', 'Mechanical Building', 'Mechanical'] },
-  civil: { label: 'CIVIL', buildings: ['Civil Block', 'Civil Building', 'Civil Engineering'] },
-  general: { label: 'General', buildings: [] },
+// Department QR codes mapping (code -> department enum)
+export const departmentCodeMap: Record<string, Department> = {
+  'CS': 'cse',
+  'AI': 'cse_ai',
+  'ML': 'cse_aiml',
+  'DS': 'cse_ds',
+  'CY': 'cse_cs',
+  'EC': 'ece',
+  'EE': 'eee',
+  'ME': 'mech',
+  'CV': 'civil',
+};
+
+export const departmentConfig: Record<Department, { label: string; code: string; buildings: string[] }> = {
+  cse: { label: 'CSE', code: 'CS', buildings: ['CSE Block', 'CSE Building', 'Computer Science'] },
+  cse_ai: { label: 'CSE (AI)', code: 'AI', buildings: ['AI Block', 'AI Building'] },
+  cse_aiml: { label: 'CSE (AIML)', code: 'ML', buildings: ['AIML Block', 'AIML Building'] },
+  cse_ds: { label: 'CSE (DS)', code: 'DS', buildings: ['DS Block', 'Data Science Building'] },
+  cse_cs: { label: 'CSE (CS)', code: 'CY', buildings: ['CS Block', 'Cyber Security Building'] },
+  ece: { label: 'ECE', code: 'EC', buildings: ['ECE Block', 'ECE Building', 'Electronics'] },
+  eee: { label: 'EEE', code: 'EE', buildings: ['EEE Block', 'EEE Building', 'Electrical'] },
+  mech: { label: 'MECH', code: 'ME', buildings: ['Mech Block', 'Mechanical Building', 'Mechanical'] },
+  civil: { label: 'CIVIL', code: 'CV', buildings: ['Civil Block', 'Civil Building', 'Civil Engineering'] },
+  general: { label: 'General', code: 'GEN', buildings: [] },
 };
 
 export const issueTypeConfig: Record<IssueType, { label: string; icon: string; color: string }> = {
@@ -76,7 +89,34 @@ export const statusConfig: Record<IssueStatus, { label: string; color: string; b
   fixed: { label: 'Fixed', color: 'text-green-700', bgColor: 'bg-green-100' },
 };
 
-// Helper function to determine department from location
+/**
+ * Parse QR code text to extract department and room number
+ * Expected format: "CODE-ROOM" e.g., "CS-101", "AI-205", "ME-301"
+ */
+export function parseQRLocation(qrText: string): { department: Department; location: string; room: string } | null {
+  const trimmed = qrText.trim().toUpperCase();
+  
+  // Match pattern: DEPARTMENT_CODE-ROOM_NUMBER (e.g., CS-101, AI-205)
+  const match = trimmed.match(/^([A-Z]{2})-(.+)$/);
+  
+  if (match) {
+    const [, code, room] = match;
+    const department = departmentCodeMap[code];
+    
+    if (department) {
+      const deptLabel = departmentConfig[department].label;
+      return {
+        department,
+        location: `${deptLabel} Block - Room ${room}`,
+        room,
+      };
+    }
+  }
+  
+  return null;
+}
+
+// Helper function to determine department from location string
 export function getDepartmentFromLocation(location: string): Department {
   const locationLower = location.toLowerCase();
   

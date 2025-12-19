@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIssues } from '@/contexts/IssuesContext';
-import { IssueType, IssueSeverity, LocationSource, issueTypeConfig, severityConfig } from '@/types';
+import { IssueType, IssueSeverity, LocationSource, Department, issueTypeConfig, severityConfig } from '@/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { uploadIssuePhoto } from '@/utils/storage';
@@ -36,6 +36,7 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
   const [location, setLocation] = useState('');
   const [locationSource, setLocationSource] = useState<LocationSource>('manual');
   const [isLocationLocked, setIsLocationLocked] = useState(false);
+  const [scannedDepartment, setScannedDepartment] = useState<Department | undefined>();
   const [issueType, setIssueType] = useState<IssueType | null>(null);
   const [severity, setSeverity] = useState<IssueSeverity>('medium');
   const [description, setDescription] = useState('');
@@ -103,11 +104,12 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
     }
   };
 
-  const handleQRScan = (scannedLocation: string) => {
+  const handleQRScan = (scannedLocation: string, department?: Department) => {
     setLocation(scannedLocation);
     setLocationSource('qr');
     setIsLocationLocked(true);
-    toast.success(`Location verified: ${scannedLocation}`);
+    setScannedDepartment(department);
+    toast.success(`Location verified: ${scannedLocation}${department ? ` (${department.toUpperCase()})` : ''}`);
   };
 
   const handleManualLocationChange = (value: string) => {
@@ -121,6 +123,7 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
     setLocation('');
     setLocationSource('manual');
     setIsLocationLocked(false);
+    setScannedDepartment(undefined);
   };
 
   const handleSubmit = async () => {
@@ -149,6 +152,7 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
         isAnonymous,
         reporterId: isAnonymous ? undefined : user?.id,
         photoUrl,
+        department: scannedDepartment,
       });
 
       toast.success('Issue reported successfully! 🎉');
@@ -158,6 +162,7 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
       setLocation('');
       setLocationSource('manual');
       setIsLocationLocked(false);
+      setScannedDepartment(undefined);
       setIssueType(null);
       setSeverity('medium');
       setDescription('');
