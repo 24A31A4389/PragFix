@@ -66,13 +66,13 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
     const container = document.getElementById(scannerContainerId);
     if (!container) return;
 
-    // Clear any existing content
-    container.innerHTML = '';
-
     setError(null);
-    setIsScanning(true);
 
     try {
+      // If a previous scanner instance exists, make sure it's fully cleaned up first.
+      await stopScanner();
+      setIsScanning(true);
+
       const scanner = new Html5Qrcode(scannerContainerId);
       scannerRef.current = scanner;
 
@@ -92,7 +92,7 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
       setError('Unable to access camera. Please ensure camera permissions are granted.');
       setIsScanning(false);
     }
-  }, [handleScanSuccess]);
+  }, [handleScanSuccess, stopScanner]);
 
   useEffect(() => {
     if (open) {
@@ -123,7 +123,7 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open} onOpenChange={(nextOpen) => (nextOpen ? onOpenChange(true) : handleClose())}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -149,14 +149,14 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
           ) : (
             <>
               <div
-                id={scannerContainerId}
                 className={cn(
-                  'relative overflow-hidden rounded-xl bg-muted min-h-[300px]',
-                  !isScanning && 'flex items-center justify-center'
+                  'relative overflow-hidden rounded-xl bg-muted min-h-[300px]'
                 )}
               >
+                <div id={scannerContainerId} className="h-[300px] w-full" />
+
                 {!isScanning && (
-                  <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
                     <Camera className="h-12 w-12 animate-pulse" />
                     <span className="text-sm">Initializing camera...</span>
                   </div>
