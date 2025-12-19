@@ -4,6 +4,7 @@ import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, MapPin, Clock, 
 import { Issue, issueTypeConfig, severityConfig, statusConfig } from '@/types';
 import { cn } from '@/lib/utils';
 import { getSignedPhotoUrl } from '@/utils/storage';
+import { LocationBadge } from '@/components/ui/location-badge';
 
 const iconMap = {
   Wrench,
@@ -71,6 +72,7 @@ export function IssueCard({ issue, onClick, showReporter = false, showETA = fals
               <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
                 <MapPin className="h-3.5 w-3.5" />
                 <span className="line-clamp-1">{issue.location}</span>
+                <LocationBadge source={issue.locationSource} />
               </div>
             </div>
           </div>

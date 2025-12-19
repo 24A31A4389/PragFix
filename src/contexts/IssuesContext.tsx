@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { Issue, IssueType, IssueSeverity, IssueStatus, StaffRole, Department, getDepartmentFromLocation } from '@/types';
+import { Issue, IssueType, IssueSeverity, IssueStatus, StaffRole, Department, LocationSource, getDepartmentFromLocation } from '@/types';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './AuthContext';
+import { getAssignedRoleForIssueType } from '@/utils/issueMapping';
 
 interface IssuesContextType {
   issues: Issue[];
@@ -49,6 +50,7 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
         id: row.id,
         title: row.title,
         location: row.location,
+        locationSource: (row.location_source as LocationSource) || 'manual',
         issueType: row.issue_type as IssueType,
         severity: row.severity as IssueSeverity,
         description: row.description || '',
@@ -107,11 +109,15 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
     const title = `${issueData.issueType.charAt(0).toUpperCase() + issueData.issueType.slice(1)} issue – ${issueData.location}`;
     const department = issueData.department || getDepartmentFromLocation(issueData.location);
     
+    // Auto-assign to the correct staff role based on issue type
+    const assignedRole = getAssignedRoleForIssueType(issueData.issueType);
+    
     const { error } = await supabase
       .from('issues')
       .insert({
         title,
         location: issueData.location,
+        location_source: issueData.locationSource,
         issue_type: issueData.issueType,
         severity: issueData.severity,
         description: issueData.description,
@@ -120,6 +126,7 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
         reporter_id: issueData.isAnonymous ? null : issueData.reporterId,
         status: 'submitted',
         department,
+        assigned_role: assignedRole,
       });
 
     if (error) {
@@ -164,6 +171,9 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
   };
 
   const getIssuesByStaff = (staffId: string, staffRole: StaffRole) => {
+    // Staff can see issues:
+    // 1. Directly assigned to them
+    // 2. Assigned to their role (department-based auto-routing)
     return issues.filter(
       issue => issue.assignedStaffId === staffId || issue.assignedRole === staffRole
     );

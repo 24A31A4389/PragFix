@@ -28,6 +28,7 @@ export type Database = {
           is_anonymous: boolean
           issue_type: Database["public"]["Enums"]["issue_type"]
           location: string
+          location_source: Database["public"]["Enums"]["location_source"]
           photo_url: string | null
           reporter_id: string | null
           severity: Database["public"]["Enums"]["issue_severity"]
@@ -48,6 +49,7 @@ export type Database = {
           is_anonymous?: boolean
           issue_type: Database["public"]["Enums"]["issue_type"]
           location: string
+          location_source?: Database["public"]["Enums"]["location_source"]
           photo_url?: string | null
           reporter_id?: string | null
           severity?: Database["public"]["Enums"]["issue_severity"]
@@ -68,6 +70,7 @@ export type Database = {
           is_anonymous?: boolean
           issue_type?: Database["public"]["Enums"]["issue_type"]
           location?: string
+          location_source?: Database["public"]["Enums"]["location_source"]
           photo_url?: string | null
           reporter_id?: string | null
           severity?: Database["public"]["Enums"]["issue_severity"]
@@ -175,6 +178,7 @@ export type Database = {
         | "hygiene"
         | "furniture"
         | "security"
+      location_source: "qr" | "manual"
       staff_role:
         | "electrician"
         | "plumber"
@@ -331,6 +335,7 @@ export const Constants = {
         "furniture",
         "security",
       ],
+      location_source: ["qr", "manual"],
       staff_role: [
         "electrician",
         "plumber",
