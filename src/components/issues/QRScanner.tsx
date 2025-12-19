@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Camera, X, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -22,75 +22,26 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
   const [error, setError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const scannerRef = useRef<Html5Qrcode | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const scannerContainerId = 'qr-reader-container';
 
-  useEffect(() => {
-    let mounted = true;
-    
-    if (open) {
-      // Delay to ensure the DOM element is ready
-      const timer = setTimeout(() => {
-        if (mounted && document.getElementById('qr-reader')) {
-          startScanner();
-        }
-      }, 300);
-      
-      return () => {
-        mounted = false;
-        clearTimeout(timer);
-        stopScanner();
-      };
-    }
-    
-    return () => {
-      mounted = false;
-      stopScanner();
-    };
-  }, [open]);
-
-  const startScanner = async () => {
-    if (!containerRef.current) return;
-
-    setError(null);
-    setIsScanning(true);
-
-    try {
-      const scanner = new Html5Qrcode('qr-reader');
-      scannerRef.current = scanner;
-
-      await scanner.start(
-        { facingMode: 'environment' },
-        {
-          fps: 10,
-          qrbox: { width: 250, height: 250 },
-        },
-        (decodedText) => {
-          handleScanSuccess(decodedText);
-        },
-        () => {
-          // QR code not found - this is normal during scanning
-        }
-      );
-    } catch (err) {
-      console.error('QR Scanner error:', err);
-      setError('Unable to access camera. Please ensure camera permissions are granted.');
-      setIsScanning(false);
-    }
-  };
-
-  const stopScanner = async () => {
+  const stopScanner = useCallback(async () => {
     if (scannerRef.current) {
       try {
-        await scannerRef.current.stop();
-        scannerRef.current = null;
+        const state = scannerRef.current.getState();
+        if (state === 2) { // SCANNING state
+          await scannerRef.current.stop();
+        }
+        scannerRef.current.clear();
       } catch (err) {
         console.error('Error stopping scanner:', err);
+      } finally {
+        scannerRef.current = null;
       }
     }
     setIsScanning(false);
-  };
+  }, []);
 
-  const handleScanSuccess = (decodedText: string) => {
+  const handleScanSuccess = useCallback((decodedText: string) => {
     try {
       // Try to parse as JSON (for structured QR codes)
       const data: QRLocationData = JSON.parse(decodedText);
@@ -109,11 +60,66 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
         onOpenChange(false);
       }
     }
-  };
+  }, [onScan, onOpenChange, stopScanner]);
+
+  const startScanner = useCallback(async () => {
+    const container = document.getElementById(scannerContainerId);
+    if (!container) return;
+
+    // Clear any existing content
+    container.innerHTML = '';
+
+    setError(null);
+    setIsScanning(true);
+
+    try {
+      const scanner = new Html5Qrcode(scannerContainerId);
+      scannerRef.current = scanner;
+
+      await scanner.start(
+        { facingMode: 'environment' },
+        {
+          fps: 10,
+          qrbox: { width: 250, height: 250 },
+        },
+        handleScanSuccess,
+        () => {
+          // QR code not found - this is normal during scanning
+        }
+      );
+    } catch (err) {
+      console.error('QR Scanner error:', err);
+      setError('Unable to access camera. Please ensure camera permissions are granted.');
+      setIsScanning(false);
+    }
+  }, [handleScanSuccess]);
+
+  useEffect(() => {
+    if (open) {
+      // Delay to ensure the DOM element is ready
+      const timer = setTimeout(() => {
+        if (document.getElementById(scannerContainerId)) {
+          startScanner();
+        }
+      }, 500);
+      
+      return () => {
+        clearTimeout(timer);
+        stopScanner();
+      };
+    } else {
+      stopScanner();
+    }
+  }, [open, startScanner, stopScanner]);
 
   const handleClose = () => {
     stopScanner();
     onOpenChange(false);
+  };
+
+  const handleRetry = () => {
+    setError(null);
+    startScanner();
   };
 
   return (
@@ -124,6 +130,9 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
             <Camera className="h-5 w-5 text-primary" />
             Scan Location QR Code
           </DialogTitle>
+          <DialogDescription>
+            Point your camera at the QR code to auto-fill the location
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -133,18 +142,17 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
                 <AlertCircle className="h-8 w-8 text-destructive" />
               </div>
               <p className="text-center text-sm text-muted-foreground">{error}</p>
-              <Button variant="outline" onClick={startScanner}>
+              <Button variant="outline" onClick={handleRetry}>
                 Try Again
               </Button>
             </div>
           ) : (
             <>
               <div
-                id="qr-reader"
-                ref={containerRef}
+                id={scannerContainerId}
                 className={cn(
-                  'relative overflow-hidden rounded-xl bg-muted',
-                  isScanning ? 'min-h-[300px]' : 'h-[300px] flex items-center justify-center'
+                  'relative overflow-hidden rounded-xl bg-muted min-h-[300px]',
+                  !isScanning && 'flex items-center justify-center'
                 )}
               >
                 {!isScanning && (
