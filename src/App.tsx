@@ -17,11 +17,33 @@ import StaffPortal from "./pages/StaffPortal";
 import About from "./pages/About";
 import NotFound from "./pages/NotFound";
 
+// FCM listener
+import { NotificationListener } from "@/components/NotificationListener";
+
+// Debug component to log roles clearly
+function DebugRoles() {
+  const { user, roles, isLoading, isRolesLoading } = useAuth();
+  console.log("AUTH DEBUG =>", {
+    uid: user?.uid ?? null,
+    roles,
+    isLoading,
+    isRolesLoading,
+  });
+  return null;
+}
+
 const queryClient = new QueryClient();
 
-function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) {
+function ProtectedRoute({
+  children,
+  allowedRoles,
+}: {
+  children: React.ReactNode;
+  allowedRoles?: string[];
+}) {
   const { user, roles, isLoading, isRolesLoading } = useAuth();
 
+  // Wait until auth + roles are fully loaded
   if (isLoading || isRolesLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -30,24 +52,49 @@ function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode;
     );
   }
 
+  // If not logged in, go to login
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  // If no specific roles required, just check if authenticated
+  // If email not verified, block access
+  if (!user.emailVerified) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
+        <h1 className="text-2xl font-bold text-foreground">
+          Verify your email
+        </h1>
+        <p className="text-muted-foreground">
+          Please check your inbox and click the verification link before using
+          PragFix.
+        </p>
+        <a href="/login" className="text-accent hover:underline">
+          Back to login
+        </a>
+      </div>
+    );
+  }
+
+  // If no specific roles required, any logged-in verified user can view
   if (!allowedRoles || allowedRoles.length === 0) {
     return <>{children}</>;
   }
 
-  // Allow access if user has any of the allowed roles
-  const hasAccess = allowedRoles.some(role => roles.includes(role as typeof roles[number]));
-  
+  // Now roles are loaded: check access
+  const hasAccess = allowedRoles.some((role) =>
+    roles.includes(role as (typeof roles)[number])
+  );
+
   if (!hasAccess) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
         <h1 className="text-2xl font-bold text-foreground">Access Denied</h1>
-        <p className="text-muted-foreground">You don't have permission to view this page.</p>
-        <a href="/" className="text-accent hover:underline">Go back home</a>
+        <p className="text-muted-foreground">
+          You don&apos;t have permission to view this page.
+        </p>
+        <a href="/" className="text-accent hover:underline">
+          Go back home
+        </a>
       </div>
     );
   }
@@ -105,10 +152,14 @@ const App = () => (
     <TooltipProvider>
       <AuthProvider>
         <IssuesProvider>
+          {/* FCM listener mounted once, has access to auth + toast */}
+          <NotificationListener />
           <Toaster />
           <Sonner />
           <BrowserRouter>
             <Navbar />
+            {/* Debug auth roles in console */}
+            <DebugRoles />
             <AppRoutes />
           </BrowserRouter>
         </IssuesProvider>

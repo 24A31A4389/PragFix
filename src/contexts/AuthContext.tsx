@@ -1,10 +1,30 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
-import { Department } from '@/types';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  sendEmailVerification,
+  type User as FirebaseUser,
+} from "firebase/auth";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 
-type AppRole = 'student' | 'admin' | 'staff';
-type StaffRole = 'electrician' | 'plumber' | 'housekeeping' | 'carpenter' | 'security';
+import { auth, db } from "@/lib/firebase";
+import type { Department } from "@/types";
+
+type AppRole = "student" | "admin" | "staff";
+type StaffRole =
+  | "electrician"
+  | "plumber"
+  | "housekeeping"
+  | "carpenter"
+  | "security";
 
 interface Profile {
   id: string;
@@ -15,140 +35,172 @@ interface Profile {
 }
 
 interface AuthContextType {
-  user: User | null;
-  session: Session | null;
+  user: FirebaseUser | null;
+  session: null;
   profile: Profile | null;
   roles: AppRole[];
   isLoading: boolean;
   isRolesLoading: boolean;
   isSuperAdmin: boolean;
-  login: (email: string, password: string) => Promise<{ error: Error | null }>;
-  register: (name: string, email: string, password: string) => Promise<{ error: Error | null }>;
+  login: (
+    email: string,
+    password: string
+  ) => Promise<{ error: Error | null }>;
+  register: (
+    name: string,
+    email: string,
+    password: string
+  ) => Promise<{ error: Error | null }>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Profile helper
+async function fetchProfile(userId: string): Promise<Profile | null> {
+  const ref = doc(db, "profiles", userId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return null;
+  const data = snap.data() as any;
+  return {
+    id: userId,
+    name: data.name,
+    email: data.email,
+    staff_role: data.staff_role as StaffRole | null,
+    department: data.department as Department | null,
+  };
+}
+
+// Roles helper: single doc id = uid, field `role`
+async function fetchRoles(userId: string): Promise<AppRole[]> {
+  const roleDoc = await getDoc(doc(db, "user_roles", userId));
+  if (!roleDoc.exists()) {
+    return ["student"];
+  }
+  const data = roleDoc.data() as any;
+  const role = (data.role as AppRole) ?? "student";
+  return [role];
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<FirebaseUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRolesLoading, setIsRolesLoading] = useState(false);
 
-  // Super admin is an admin without a specific department assigned
-  const isSuperAdmin = roles.includes('admin') && !profile?.department;
+  const isSuperAdmin = roles.includes("admin") && !profile?.department;
 
-  const fetchUserData = async (userId: string) => {
+  const loadUserData = async (userId: string, email: string | null) => {
     setIsRolesLoading(true);
     try {
-      // Fetch profile
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
-      
-      if (profileData) {
-        setProfile({
-          id: profileData.id,
-          name: profileData.name,
-          email: profileData.email,
-          staff_role: profileData.staff_role as StaffRole | null,
-          department: profileData.department as Department | null,
+      // Profile
+      let p = await fetchProfile(userId);
+      if (!p && email) {
+        const ref = doc(db, "profiles", userId);
+        await setDoc(ref, {
+          name: email.split("@")[0],
+          email,
+          createdAt: serverTimestamp(),
         });
+        p = await fetchProfile(userId);
       }
+      setProfile(p);
 
-      // Fetch roles
-      const { data: rolesData } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', userId);
-      
-      if (rolesData) {
-        setRoles(rolesData.map(r => r.role as AppRole));
-      }
+      // Roles
+      const r = await fetchRoles(userId);
+      setRoles(r.length ? r : ["student"]);
     } finally {
       setIsRolesLoading(false);
     }
   };
 
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        if (session?.user) {
-          // Defer Supabase calls with setTimeout to prevent deadlock
-          setTimeout(() => {
-            fetchUserData(session.user.id);
-          }, 0);
-        } else {
-          setProfile(null);
-          setRoles([]);
-        }
-      }
-    );
-
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        fetchUserData(session.user.id);
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      if (firebaseUser) {
+        loadUserData(firebaseUser.uid, firebaseUser.email ?? null);
+      } else {
+        setProfile(null);
+        setRoles([]);
       }
       setIsLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => unsub();
   }, []);
 
-  const login = async (email: string, password: string): Promise<{ error: Error | null }> => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    
-    if (error) {
-      return { error };
+  const login = async (
+    email: string,
+    password: string
+  ): Promise<{ error: Error | null }> => {
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      return { error: null };
+    } catch (err: any) {
+      return { error: err };
     }
-    
-    return { error: null };
   };
 
-  const register = async (name: string, email: string, password: string): Promise<{ error: Error | null }> => {
-    const redirectUrl = `${window.location.origin}/`;
-    
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: redirectUrl,
-        data: {
-          name,
-        },
-      },
-    });
-    
-    if (error) {
-      return { error };
+  const register = async (
+    name: string,
+    email: string,
+    password: string
+  ): Promise<{ error: Error | null }> => {
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      const user = cred.user;
+
+      // Initial profile
+      const ref = doc(db, "profiles", user.uid);
+      await setDoc(ref, {
+        name,
+        email,
+        createdAt: serverTimestamp(),
+      });
+
+      // Initial role (auto create user_roles/{uid})
+      const roleRef = doc(db, "user_roles", user.uid);
+      await setDoc(roleRef, {
+        role: "student",
+        createdAt: serverTimestamp(),
+      });
+
+      // Send verification email with redirect back to /login
+      const actionCodeSettings = {
+        url: window.location.origin + "/login",
+        handleCodeInApp: false,
+      };
+      await sendEmailVerification(user, actionCodeSettings);
+
+      return { error: null };
+    } catch (err: any) {
+      console.error("Register error", err);
+      return { error: err };
     }
-    
-    return { error: null };
   };
 
   const logout = async () => {
-    await supabase.auth.signOut();
+    await signOut(auth);
     setProfile(null);
     setRoles([]);
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, roles, isLoading, isRolesLoading, isSuperAdmin, login, register, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        session: null,
+        profile,
+        roles,
+        isLoading,
+        isRolesLoading,
+        isSuperAdmin,
+        login,
+        register,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -157,7 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 }

@@ -1,60 +1,91 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Wrench, Lightbulb, Droplet, Mail, Lock, User, ArrowRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { useAuth } from '@/contexts/AuthContext';
-import { toast } from 'sonner';
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  Wrench,
+  Lightbulb,
+  Droplet,
+  Mail,
+  Lock,
+  User,
+  ArrowRight,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 
 export default function Register() {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const { register } = useAuth();
+  const { register, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!name || !email || !password || !confirmPassword) {
-      toast.error('Please fill in all fields');
+      toast.error("Please fill in all fields");
       return;
     }
-    
+
     if (password !== confirmPassword) {
-      toast.error('Passwords do not match');
+      toast.error("Passwords do not match");
       return;
     }
 
     if (password.length < 6) {
-      toast.error('Password must be at least 6 characters');
+      toast.error("Password must be at least 6 characters");
       return;
     }
-    
+
     setIsLoading(true);
     try {
       const { error } = await register(name, email, password);
-      
+
       if (error) {
-        // Handle specific error cases
-        if (error.message.includes('already registered') || error.message.includes('already exists')) {
-          toast.error('This email is already registered. Please sign in instead.');
-        } else if (error.message.includes('invalid email')) {
-          toast.error('Please enter a valid email address.');
+        console.error("REGISTER ERROR", error);
+        const msg = error.message?.toLowerCase() ?? "";
+
+        if (msg.includes("already") && msg.includes("email")) {
+          toast.error(
+            "This email is already registered. Please sign in instead."
+          );
+        } else if (msg.includes("invalid") && msg.includes("email")) {
+          toast.error("Please enter a valid email address.");
+        } else if (msg.includes("weak-password")) {
+          toast.error("Password is too weak. Please choose a stronger one.");
         } else {
-          toast.error(error.message || 'Registration failed. Please try again.');
+          toast.error(error.message || "Registration failed. Please try again.");
         }
         return;
       }
-      
-      toast.success('Account created successfully! 🎉');
-      navigate('/student');
-    } catch (error) {
-      toast.error('Registration failed. Please try again.');
+
+      // Success: account created and verification email sent
+      toast.success(
+        "Account created! Check your email for the verification link."
+      );
+      console.log("REGISTER SUCCESS, LOGGING OUT");
+
+      // Log the user out so they must verify then sign in
+      await logout();
+
+      // Send them to login page
+      navigate("/login", { replace: true });
+    } catch (err) {
+      console.error("REGISTER CATCH ERROR", err);
+      toast.error("Registration failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -76,7 +107,9 @@ export default function Register() {
             <Droplet className="h-7 w-7 text-accent" />
           </div>
           <CardTitle className="text-2xl font-bold">Create Account</CardTitle>
-          <CardDescription>Join PragFix and start reporting issues</CardDescription>
+          <CardDescription>
+            Join PragFix and start reporting issues
+          </CardDescription>
         </CardHeader>
 
         <form onSubmit={handleSubmit}>
@@ -90,7 +123,7 @@ export default function Register() {
                   type="text"
                   placeholder="John Doe"
                   value={name}
-                  onChange={e => setName(e.target.value)}
+                  onChange={(e) => setName(e.target.value)}
                   className="pl-10"
                 />
               </div>
@@ -105,7 +138,7 @@ export default function Register() {
                   type="email"
                   placeholder="you@campus.edu"
                   value={email}
-                  onChange={e => setEmail(e.target.value)}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="pl-10"
                 />
               </div>
@@ -120,7 +153,7 @@ export default function Register() {
                   type="password"
                   placeholder="••••••••"
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  onChange={(e) => setPassword(e.target.value)}
                   className="pl-10"
                 />
               </div>
@@ -135,14 +168,20 @@ export default function Register() {
                   type="password"
                   placeholder="••••••••"
                   value={confirmPassword}
-                  onChange={e => setConfirmPassword(e.target.value)}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
                   className="pl-10"
                 />
               </div>
             </div>
 
-            <Button type="submit" variant="accent" className="w-full" size="lg" disabled={isLoading}>
-              {isLoading ? 'Creating account...' : 'Create Account'}
+            <Button
+              type="submit"
+              variant="accent"
+              className="w-full"
+              size="lg"
+              disabled={isLoading}
+            >
+              {isLoading ? "Creating account..." : "Create Account"}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </CardContent>
@@ -150,8 +189,11 @@ export default function Register() {
 
         <CardFooter className="justify-center text-sm">
           <p className="text-muted-foreground">
-            Already have an account?{' '}
-            <Link to="/login" className="text-accent font-medium hover:underline">
+            Already have an account?{" "}
+            <Link
+              to="/login"
+              className="text-accent font-medium hover:underline"
+            >
               Sign in
             </Link>
           </p>

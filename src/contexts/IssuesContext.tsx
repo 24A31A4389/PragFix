@@ -1,13 +1,44 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { Issue, IssueType, IssueSeverity, IssueStatus, StaffRole, Department, LocationSource, getDepartmentFromLocation } from '@/types';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from './AuthContext';
-import { getAssignedRoleForIssueType } from '@/utils/issueMapping';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
+import {
+  Issue,
+  IssueType,
+  IssueSeverity,
+  IssueStatus,
+  StaffRole,
+  Department,
+  LocationSource,
+  getDepartmentFromLocation,
+} from "@/types";
+import { useAuth } from "./AuthContext";
+import { getAssignedRoleForIssueType } from "@/utils/issueMapping";
+
+import {
+  collection,
+  query,
+  orderBy,
+  getDocs,
+  addDoc,
+  updateDoc,
+  doc,
+  onSnapshot,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
+
+// Gemini helper
+import { predictIssue } from "@/lib/predictIssue";
 
 interface IssuesContextType {
   issues: Issue[];
   isLoading: boolean;
-  addIssue: (issue: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'title' | 'status'>) => Promise<void>;
+  addIssue: (
+    issue: Omit<Issue, "id" | "createdAt" | "updatedAt" | "title" | "status">
+  ) => Promise<void>;
   updateIssue: (id: string, updates: Partial<Issue>) => Promise<void>;
   getIssuesByReporter: (reporterId: string) => Issue[];
   getIssuesByStaff: (staffId: string, staffRole: StaffRole) => Issue[];
@@ -29,167 +60,199 @@ interface IssueAnalytics {
 
 const IssuesContext = createContext<IssuesContextType | undefined>(undefined);
 
+const issuesCollection = collection(db, "issues");
+
 export function IssuesProvider({ children }: { children: ReactNode }) {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { user } = useAuth();
 
+  const mapDocToIssue = (id: string, data: any): Issue => ({
+    id,
+    title: data.title,
+    location: data.location,
+    locationSource: (data.locationSource as LocationSource) ?? "manual",
+    issueType: data.issueType as IssueType,
+    severity: data.severity as IssueSeverity,
+    description: data.description ?? "",
+    photoUrl: data.photoUrl ?? undefined,
+    status: data.status as IssueStatus,
+    // reporterId may be null in Firestore; treat missing/null as undefined in the app
+    reporterId: data.reporterId ?? undefined,
+    isAnonymous: data.isAnonymous ?? false,
+    assignedRole: data.assignedRole as StaffRole | undefined,
+    assignedStaffId: data.assignedStaffId ?? undefined,
+    estimatedPowerSaved: data.estimatedPowerSaved ?? undefined,
+    estimatedMoneySaved: data.estimatedMoneySaved ?? undefined,
+    department:
+      (data.department as Department) ?? getDepartmentFromLocation(data.location),
+    estimatedCompletionTime: data.estimatedCompletionTime
+      ? new Date(data.estimatedCompletionTime)
+      : undefined,
+    createdAt: data.createdAt ? new Date(data.createdAt) : new Date(),
+    updatedAt: data.updatedAt ? new Date(data.updatedAt) : new Date(),
+
+    // AI fields mapped from Firestore (optional on Issue)
+    aiSeverity: data.aiSeverity,
+    aiCategory: data.aiCategory,
+    aiType: data.aiType,
+    aiExplanation: data.aiExplanation,
+  });
+
   const fetchIssues = async () => {
+    setIsLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('issues')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Error fetching issues:', error);
-        return;
-      }
-
-      const mappedIssues: Issue[] = (data || []).map(row => ({
-        id: row.id,
-        title: row.title,
-        location: row.location,
-        locationSource: (row.location_source as LocationSource) || 'manual',
-        issueType: row.issue_type as IssueType,
-        severity: row.severity as IssueSeverity,
-        description: row.description || '',
-        photoUrl: row.photo_url || undefined,
-        status: row.status as IssueStatus,
-        reporterId: row.reporter_id || undefined,
-        isAnonymous: row.is_anonymous,
-        assignedRole: row.assigned_role as StaffRole | undefined,
-        assignedStaffId: row.assigned_staff_id || undefined,
-        estimatedPowerSaved: row.estimated_power_saved || undefined,
-        estimatedMoneySaved: row.estimated_money_saved || undefined,
-        department: (row.department as Department) || getDepartmentFromLocation(row.location),
-        estimatedCompletionTime: row.estimated_completion_time ? new Date(row.estimated_completion_time) : undefined,
-        createdAt: new Date(row.created_at),
-        updatedAt: new Date(row.updated_at),
-      }));
-
-      setIssues(mappedIssues);
+      const q = query(issuesCollection, orderBy("createdAt", "desc"));
+      const snap = await getDocs(q);
+      const mapped: Issue[] = snap.docs.map((d) =>
+        mapDocToIssue(d.id, d.data())
+      );
+      setIssues(mapped);
     } catch (error) {
-      console.error('Error fetching issues:', error);
+      console.error("Error fetching issues:", error);
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    if (user) {
-      fetchIssues();
-
-      // Set up realtime subscription
-      const channel = supabase
-        .channel('issues-changes')
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'issues'
-          },
-          () => {
-            fetchIssues();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    } else {
+    if (!user) {
       setIssues([]);
       setIsLoading(false);
+      return;
     }
+
+    const q = query(issuesCollection, orderBy("createdAt", "desc"));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const mapped: Issue[] = snapshot.docs.map((d) =>
+          mapDocToIssue(d.id, d.data())
+        );
+        setIssues(mapped);
+        setIsLoading(false);
+      },
+      (error) => {
+        console.error("Error subscribing to issues:", error);
+        setIsLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
   }, [user]);
 
-  const addIssue = async (issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'title' | 'status'>) => {
-    const title = `${issueData.issueType.charAt(0).toUpperCase() + issueData.issueType.slice(1)} issue – ${issueData.location}`;
-    const department = issueData.department || getDepartmentFromLocation(issueData.location);
-    
-    // Auto-assign to the correct staff role based on issue type
+  const addIssue = async (
+    issueData: Omit<Issue, "id" | "createdAt" | "updatedAt" | "title" | "status">
+  ) => {
+    const title = `${
+      issueData.issueType.charAt(0).toUpperCase() + issueData.issueType.slice(1)
+    } issue – ${issueData.location}`;
+    const department =
+      issueData.department || getDepartmentFromLocation(issueData.location);
+
     const assignedRole = getAssignedRoleForIssueType(issueData.issueType);
-    
-    const { error } = await supabase
-      .from('issues')
-      .insert({
+
+    try {
+      // Use description (or a safe fallback) for Gemini
+      const safeDescription =
+        issueData.description?.trim() || "No description provided by the user.";
+
+      // 1) Ask Gemini to predict severity / category / type
+      const prediction = await predictIssue(title, safeDescription);
+
+      // 2) Write to Firestore including AI fields
+      await addDoc(issuesCollection, {
         title,
         location: issueData.location,
-        location_source: issueData.locationSource,
-        issue_type: issueData.issueType,
-        severity: issueData.severity,
-        description: issueData.description,
-        photo_url: issueData.photoUrl,
-        is_anonymous: issueData.isAnonymous,
-        reporter_id: issueData.isAnonymous ? null : issueData.reporterId,
-        status: 'submitted',
-        department,
-        assigned_role: assignedRole,
-      });
+        locationSource: issueData.locationSource,
+        issueType: issueData.issueType,
 
-    if (error) {
-      console.error('Error adding issue:', error);
+        // PURE AI severity (no user severity)
+        severity: prediction.severity,
+
+        description: safeDescription,
+        photoUrl: issueData.photoUrl ?? null,
+        isAnonymous: issueData.isAnonymous,
+        // Never send undefined to Firestore: use null when anonymous or missing. [web:258][web:268]
+        reporterId:
+          issueData.isAnonymous || !issueData.reporterId
+            ? null
+            : issueData.reporterId,
+        status: "submitted",
+        department,
+        assignedRole,
+        assignedStaffId: null,
+        estimatedPowerSaved: issueData.estimatedPowerSaved ?? null,
+        estimatedMoneySaved: issueData.estimatedMoneySaved ?? null,
+        estimatedCompletionTime: issueData.estimatedCompletionTime
+          ? issueData.estimatedCompletionTime.toISOString()
+          : null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+
+        // AI metadata
+        aiSeverity: prediction.severity,
+        aiCategory: prediction.category,
+        aiType: prediction.type,
+        aiExplanation: prediction.explanation,
+      });
+    } catch (error) {
+      console.error("Error adding issue:", error);
       throw error;
     }
-
-    await fetchIssues();
   };
 
   const updateIssue = async (id: string, updates: Partial<Issue>) => {
     const dbUpdates: Record<string, unknown> = {};
-    
+
     if (updates.status) dbUpdates.status = updates.status;
     if (updates.severity) dbUpdates.severity = updates.severity;
-    if (updates.assignedRole) dbUpdates.assigned_role = updates.assignedRole;
-    if (updates.assignedStaffId) dbUpdates.assigned_staff_id = updates.assignedStaffId;
-    if (updates.estimatedPowerSaved !== undefined) dbUpdates.estimated_power_saved = updates.estimatedPowerSaved;
-    if (updates.estimatedMoneySaved !== undefined) dbUpdates.estimated_money_saved = updates.estimatedMoneySaved;
+    if (updates.assignedRole) dbUpdates.assignedRole = updates.assignedRole;
+    if (updates.assignedStaffId)
+      dbUpdates.assignedStaffId = updates.assignedStaffId;
+    if (updates.estimatedPowerSaved !== undefined)
+      dbUpdates.estimatedPowerSaved = updates.estimatedPowerSaved;
+    if (updates.estimatedMoneySaved !== undefined)
+      dbUpdates.estimatedMoneySaved = updates.estimatedMoneySaved;
     if (updates.department) dbUpdates.department = updates.department;
     if (updates.estimatedCompletionTime !== undefined) {
-      dbUpdates.estimated_completion_time = updates.estimatedCompletionTime 
-        ? updates.estimatedCompletionTime.toISOString() 
+      dbUpdates.estimatedCompletionTime = updates.estimatedCompletionTime
+        ? updates.estimatedCompletionTime.toISOString()
         : null;
     }
 
-    const { error } = await supabase
-      .from('issues')
-      .update(dbUpdates)
-      .eq('id', id);
+    dbUpdates.updatedAt = new Date().toISOString();
 
-    if (error) {
-      console.error('Error updating issue:', error);
+    try {
+      const ref = doc(issuesCollection, id);
+      await updateDoc(ref, dbUpdates);
+    } catch (error) {
+      console.error("Error updating issue:", error);
       throw error;
     }
-
-    await fetchIssues();
   };
 
-  const getIssuesByReporter = (reporterId: string) => {
-    return issues.filter(issue => issue.reporterId === reporterId);
-  };
+  const getIssuesByReporter = (reporterId: string) =>
+    issues.filter((issue) => issue.reporterId === reporterId);
 
-  const getIssuesByStaff = (staffId: string, staffRole: StaffRole) => {
-    // Staff can see issues:
-    // 1. Directly assigned to them
-    // 2. Assigned to their role (department-based auto-routing)
-    return issues.filter(
-      issue => issue.assignedStaffId === staffId || issue.assignedRole === staffRole
+  const getIssuesByStaff = (staffId: string, staffRole: StaffRole) =>
+    issues.filter(
+      (issue) =>
+        issue.assignedStaffId === staffId || issue.assignedRole === staffRole
     );
-  };
 
-  const getIssuesByDepartment = (department: Department) => {
-    return issues.filter(issue => issue.department === department);
-  };
+  const getIssuesByDepartment = (department: Department) =>
+    issues.filter((issue) => issue.department === department);
 
   const getAnalytics = (department?: Department): IssueAnalytics => {
-    const filteredIssues = department 
-      ? issues.filter(i => i.department === department)
+    const filteredIssues = department
+      ? issues.filter((i) => i.department === department)
       : issues;
 
-    const openStatuses: IssueStatus[] = ['submitted', 'assigned', 'in_progress'];
-    const totalOpen = filteredIssues.filter(i => openStatuses.includes(i.status)).length;
+    const openStatuses: IssueStatus[] = ["submitted", "assigned", "in_progress"];
+    const totalOpen = filteredIssues.filter((i) =>
+      openStatuses.includes(i.status)
+    ).length;
 
     const byStatus = filteredIssues.reduce((acc, issue) => {
       acc[issue.status] = (acc[issue.status] || 0) + 1;
@@ -206,52 +269,64 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
       return acc;
     }, {} as Record<IssueType, number>);
 
-    // Top problem locations
     const locationCounts = filteredIssues.reduce((acc, issue) => {
       acc[issue.location] = (acc[issue.location] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
-    
+
     const byLocation = Object.entries(locationCounts)
       .map(([location, count]) => ({ location, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
-    // By department (for super admin)
     const byDepartment = issues.reduce((acc, issue) => {
-      const dept = issue.department || 'general';
+      const dept = (issue.department as Department) || ("general" as Department);
       acc[dept] = (acc[dept] || 0) + 1;
       return acc;
     }, {} as Record<Department, number>);
 
     const estimatedTotalSavings = filteredIssues
-      .filter(i => i.status === 'fixed')
+      .filter((i) => i.status === "fixed")
       .reduce((sum, i) => sum + (i.estimatedMoneySaved || 0), 0);
 
-    // Calculate average resolution time for fixed issues
-    const fixedIssues = filteredIssues.filter(i => i.status === 'fixed');
-    const averageResolutionTime = fixedIssues.length > 0
-      ? fixedIssues.reduce((sum, i) => {
-          const resolutionTime = i.updatedAt.getTime() - i.createdAt.getTime();
-          return sum + resolutionTime;
-        }, 0) / fixedIssues.length / (1000 * 60 * 60 * 24) // Convert to days
-      : 0;
+    const fixedIssues = filteredIssues.filter((i) => i.status === "fixed");
+    const averageResolutionTime =
+      fixedIssues.length > 0
+        ? fixedIssues.reduce((sum, i) => {
+            const resolutionTime =
+              i.updatedAt.getTime() - i.createdAt.getTime();
+            return sum + resolutionTime;
+          }, 0) /
+          fixedIssues.length /
+          (1000 * 60 * 60 * 24)
+        : 0;
 
-    return { totalOpen, byStatus, bySeverity, byIssueType, byLocation, byDepartment, estimatedTotalSavings, averageResolutionTime };
+    return {
+      totalOpen,
+      byStatus,
+      bySeverity,
+      byIssueType,
+      byLocation,
+      byDepartment,
+      estimatedTotalSavings,
+      averageResolutionTime,
+    };
   };
 
   return (
-    <IssuesContext.Provider value={{ 
-      issues, 
-      isLoading, 
-      addIssue, 
-      updateIssue, 
-      getIssuesByReporter, 
-      getIssuesByStaff,
-      getIssuesByDepartment,
-      getAnalytics,
-      refetch: fetchIssues 
-    }}>
+    <IssuesContext.Provider
+      value={{
+        issues,
+        isLoading,
+        addIssue,
+        updateIssue,
+        getIssuesByReporter,
+        getIssuesByStaff,
+        getIssuesByDepartment,
+        getAnalytics,
+        refetch: fetchIssues,
+      }}
+    >
       {children}
     </IssuesContext.Provider>
   );
@@ -260,7 +335,7 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
 export function useIssues() {
   const context = useContext(IssuesContext);
   if (context === undefined) {
-    throw new Error('useIssues must be used within an IssuesProvider');
+    throw new Error("useIssues must be used within an IssuesProvider");
   }
   return context;
 }

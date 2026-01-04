@@ -1,19 +1,40 @@
-import { useState, useRef } from 'react';
-import { Wrench, Lightbulb, Droplet, Sparkles, Armchair, Shield, QrCode, X, Upload, Lock } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { useAuth } from '@/contexts/AuthContext';
-import { useIssues } from '@/contexts/IssuesContext';
-import { IssueType, IssueSeverity, LocationSource, Department, issueTypeConfig, severityConfig } from '@/types';
-import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
-import { uploadIssuePhoto } from '@/utils/storage';
-import { QRScanner } from './QRScanner';
-import { LocationBadge } from '@/components/ui/location-badge';
+import { useState, useRef } from "react";
+import {
+  Wrench,
+  Lightbulb,
+  Droplet,
+  Sparkles,
+  Armchair,
+  Shield,
+  QrCode,
+  X,
+  Upload,
+  Lock,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/contexts/AuthContext";
+import { useIssues } from "@/contexts/IssuesContext";
+import {
+  IssueType,
+  LocationSource,
+  Department,
+  issueTypeConfig,
+} from "@/types";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { uploadIssuePhoto } from "@/utils/storage";
+import { QRScanner } from "./QRScanner";
+import { LocationBadge } from "@/components/ui/location-badge";
 
 const iconMap = {
   Wrench,
@@ -32,14 +53,17 @@ interface NewIssueModalProps {
 export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
   const { user } = useAuth();
   const { addIssue } = useIssues();
-  
-  const [location, setLocation] = useState('');
-  const [locationSource, setLocationSource] = useState<LocationSource>('manual');
+
+  const [location, setLocation] = useState("");
+  const [locationSource, setLocationSource] =
+    useState<LocationSource>("manual");
   const [isLocationLocked, setIsLocationLocked] = useState(false);
-  const [scannedDepartment, setScannedDepartment] = useState<Department | undefined>();
+  const [scannedDepartment, setScannedDepartment] = useState<
+    Department | undefined
+  >();
   const [issueType, setIssueType] = useState<IssueType | null>(null);
-  const [severity, setSeverity] = useState<IssueSeverity>('medium');
-  const [description, setDescription] = useState('');
+  // REMOVED severity state – now AI-only
+  const [description, setDescription] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -50,12 +74,12 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const processFile = (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please upload an image file');
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please upload an image file");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('File size must be less than 5MB');
+      toast.error("File size must be less than 5MB");
       return;
     }
     setPhotoFile(file);
@@ -89,7 +113,7 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
-    
+
     const file = e.dataTransfer.files?.[0];
     if (file) {
       processFile(file);
@@ -100,35 +124,39 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
     setPhotoFile(null);
     setPhotoPreview(null);
     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      fileInputRef.current.value = "";
     }
   };
 
   const handleQRScan = (scannedLocation: string, department?: Department) => {
     setLocation(scannedLocation);
-    setLocationSource('qr');
+    setLocationSource("qr");
     setIsLocationLocked(true);
     setScannedDepartment(department);
-    toast.success(`Location verified: ${scannedLocation}${department ? ` (${department.toUpperCase()})` : ''}`);
+    toast.success(
+      `Location verified: ${scannedLocation}${
+        department ? ` (${department.toUpperCase()})` : ""
+      }`
+    );
   };
 
   const handleManualLocationChange = (value: string) => {
     if (!isLocationLocked) {
       setLocation(value);
-      setLocationSource('manual');
+      setLocationSource("manual");
     }
   };
 
   const resetLocation = () => {
-    setLocation('');
-    setLocationSource('manual');
+    setLocation("");
+    setLocationSource("manual");
     setIsLocationLocked(false);
     setScannedDepartment(undefined);
   };
 
   const handleSubmit = async () => {
-    if (!location || !issueType || !description) {
-      toast.error('Please fill in all required fields');
+    if (!location || !issueType || !description.trim()) {
+      toast.error("Please fill in all required fields");
       return;
     }
 
@@ -136,18 +164,17 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
     try {
       let photoUrl: string | undefined;
 
-      // Upload photo if selected
       if (photoFile) {
         setIsUploading(true);
         photoUrl = await uploadIssuePhoto(photoFile);
         setIsUploading(false);
       }
 
+      // IMPORTANT: no severity field here – Gemini will set severity
       await addIssue({
         location,
         locationSource,
         issueType,
-        severity,
         description,
         isAnonymous,
         reporterId: isAnonymous ? undefined : user?.id,
@@ -155,22 +182,21 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
         department: scannedDepartment,
       });
 
-      toast.success('Issue reported successfully! 🎉');
+      toast.success("Issue reported successfully! 🎉");
       onOpenChange(false);
-      
+
       // Reset form
-      setLocation('');
-      setLocationSource('manual');
+      setLocation("");
+      setLocationSource("manual");
       setIsLocationLocked(false);
       setScannedDepartment(undefined);
       setIssueType(null);
-      setSeverity('medium');
-      setDescription('');
+      setDescription("");
       setIsAnonymous(false);
       setPhotoFile(null);
       setPhotoPreview(null);
     } catch (error) {
-      toast.error('Failed to submit report. Please try again.');
+      toast.error("Failed to submit report. Please try again.");
     } finally {
       setIsSubmitting(false);
       setIsUploading(false);
@@ -204,7 +230,9 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
                   <Input
                     id="location"
                     value={location}
-                    onChange={e => handleManualLocationChange(e.target.value)}
+                    onChange={(e) =>
+                      handleManualLocationChange(e.target.value)
+                    }
                     placeholder="Scan QR code or enter manually"
                     className={cn(
                       "flex-1",
@@ -216,9 +244,9 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
                     <Lock className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   )}
                 </div>
-                <Button 
-                  variant="outline" 
-                  onClick={() => setIsQRScannerOpen(true)} 
+                <Button
+                  variant="outline"
+                  onClick={() => setIsQRScannerOpen(true)}
                   className="flex items-center gap-2"
                 >
                   <QrCode className="h-4 w-4" />
@@ -230,60 +258,49 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
                   </Button>
                 )}
               </div>
-              {!isLocationLocked && location && locationSource === 'manual' && (
-                <p className="text-xs text-muted-foreground">
-                  💡 Tip: Scan the QR code at the location for verified reporting
-                </p>
-              )}
+              {!isLocationLocked &&
+                location &&
+                locationSource === "manual" && (
+                  <p className="text-xs text-muted-foreground">
+                    💡 Tip: Scan the QR code at the location for verified
+                    reporting
+                  </p>
+                )}
             </div>
 
             {/* Issue Type */}
             <div className="space-y-2">
               <Label>Issue Type *</Label>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {(Object.entries(issueTypeConfig) as [IssueType, typeof issueTypeConfig.equipment][]).map(
-                  ([type, config]) => {
-                    const IconComponent = iconMap[config.icon as keyof typeof iconMap];
-                    return (
-                      <button
-                        key={type}
-                        onClick={() => setIssueType(type)}
-                        className={cn(
-                          'flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all duration-200',
-                          issueType === type
-                            ? 'border-accent bg-accent/10 shadow-md'
-                            : 'border-border hover:border-accent/50 hover:bg-muted'
-                        )}
-                      >
-                        <IconComponent className={cn('h-8 w-8', config.color)} />
-                        <span className="text-sm font-medium">{config.label}</span>
-                      </button>
-                    );
-                  }
-                )}
-              </div>
-            </div>
-
-            {/* Severity */}
-            <div className="space-y-2">
-              <Label>Severity *</Label>
-              <div className="flex flex-wrap gap-2">
-                {(Object.entries(severityConfig) as [IssueSeverity, typeof severityConfig.low][]).map(
-                  ([sev, config]) => (
+                {(
+                  Object.entries(issueTypeConfig) as [
+                    IssueType,
+                    (typeof issueTypeConfig)["equipment"],
+                  ][]
+                ).map(([type, config]) => {
+                  const IconComponent =
+                    iconMap[config.icon as keyof typeof iconMap];
+                  return (
                     <button
-                      key={sev}
-                      onClick={() => setSeverity(sev)}
+                      key={type}
+                      type="button"
+                      onClick={() => setIssueType(type)}
                       className={cn(
-                        'rounded-full px-4 py-2 text-sm font-medium transition-all duration-200',
-                        severity === sev
-                          ? cn(config.bgColor, config.color, 'ring-2 ring-offset-2 ring-accent')
-                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                        "flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all duration-200",
+                        issueType === type
+                          ? "border-accent bg-accent/10 shadow-md"
+                          : "border-border hover:border-accent/50 hover:bg-muted"
                       )}
                     >
-                      {config.label}
+                      <IconComponent
+                        className={cn("h-8 w-8", config.color)}
+                      />
+                      <span className="text-sm font-medium">
+                        {config.label}
+                      </span>
                     </button>
-                  )
-                )}
+                  );
+                })}
               </div>
             </div>
 
@@ -293,7 +310,7 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
               <Textarea
                 id="description"
                 value={description}
-                onChange={e => setDescription(e.target.value)}
+                onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe the issue in detail..."
                 rows={4}
               />
@@ -317,6 +334,7 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
                     className="w-full h-48 object-cover rounded-xl"
                   />
                   <button
+                    type="button"
                     onClick={removePhoto}
                     className="absolute top-2 right-2 p-1 bg-destructive text-destructive-foreground rounded-full hover:bg-destructive/90"
                   >
@@ -331,15 +349,24 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                   className={cn(
-                    'w-full flex items-center justify-center rounded-xl border-2 border-dashed p-6 transition-all cursor-pointer',
+                    "w-full flex items-center justify-center rounded-xl border-2 border-dashed p-6 transition-all cursor-pointer",
                     isDragging
-                      ? 'border-accent bg-accent/10 scale-[1.02]'
-                      : 'border-border hover:border-accent/50 hover:bg-muted/50'
+                      ? "border-accent bg-accent/10 scale-[1.02]"
+                      : "border-border hover:border-accent/50 hover:bg-muted/50"
                   )}
                 >
                   <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                    <Upload className={cn('h-8 w-8 transition-transform', isDragging && 'scale-110 text-accent')} />
-                    <span className="text-sm">{isDragging ? 'Drop image here' : 'Click or drag & drop to upload'}</span>
+                    <Upload
+                      className={cn(
+                        "h-8 w-8 transition-transform",
+                        isDragging && "scale-110 text-accent"
+                      )}
+                    />
+                    <span className="text-sm">
+                      {isDragging
+                        ? "Drop image here"
+                        : "Click or drag & drop to upload"}
+                    </span>
                     <span className="text-xs">Max 5MB</span>
                   </div>
                 </button>
@@ -350,9 +377,14 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
             <div className="flex items-center justify-between rounded-xl bg-muted p-4">
               <div>
                 <p className="font-medium">Report Anonymously</p>
-                <p className="text-sm text-muted-foreground">Your name won't be visible to anyone</p>
+                <p className="text-sm text-muted-foreground">
+                  Your name won't be visible to anyone
+                </p>
               </div>
-              <Switch checked={isAnonymous} onCheckedChange={setIsAnonymous} />
+              <Switch
+                checked={isAnonymous}
+                onCheckedChange={setIsAnonymous}
+              />
             </div>
 
             {/* Submit */}
@@ -360,8 +392,17 @@ export function NewIssueModal({ open, onOpenChange }: NewIssueModalProps) {
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button variant="accent" onClick={handleSubmit} className="px-8" disabled={isSubmitting || isUploading}>
-                {isUploading ? 'Uploading...' : isSubmitting ? 'Submitting...' : 'Submit Report'}
+              <Button
+                variant="accent"
+                onClick={handleSubmit}
+                className="px-8"
+                disabled={isSubmitting || isUploading}
+              >
+                {isUploading
+                  ? "Uploading..."
+                  : isSubmitting
+                  ? "Submitting..."
+                  : "Submit Report"}
               </Button>
             </div>
           </div>

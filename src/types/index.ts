@@ -38,6 +38,12 @@ export interface Issue {
   estimatedCompletionTime?: Date;
   createdAt: Date;
   updatedAt: Date;
+
+  // NEW AI fields from Gemini
+  aiSeverity?: IssueSeverity;   // AI-predicted severity
+  aiCategory?: string;          // AI-predicted category (electrical/plumbing/...)
+  aiType?: string;              // AI-predicted issue type (breakdown/leak/...)
+  aiExplanation?: string;       // AI explanation text
 }
 
 // Department QR codes mapping (code -> department enum)

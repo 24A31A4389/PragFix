@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Camera, X, AlertCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { parseQRLocation, Department } from '@/types';
+import { useEffect, useRef, useState, useCallback } from "react";
+import { Html5Qrcode } from "html5-qrcode";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Camera, X, AlertCircle } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { parseQRLocation, Department } from "@/types";
 
 interface QRScannerProps {
   open: boolean;
@@ -16,43 +22,52 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
   const [error, setError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const scannerRef = useRef<Html5Qrcode | null>(null);
-  const scannerContainerId = 'qr-reader-container';
+  const scannerContainerId = "qr-reader-container";
 
   const stopScanner = useCallback(async () => {
-    if (scannerRef.current) {
-      try {
-        const state = scannerRef.current.getState();
-        if (state === 2) { // SCANNING state
-          await scannerRef.current.stop();
-        }
-        scannerRef.current.clear();
-      } catch (err) {
-        console.error('Error stopping scanner:', err);
-      } finally {
-        scannerRef.current = null;
-      }
-    }
-    setIsScanning(false);
-  }, []);
-
-  const handleScanSuccess = useCallback((decodedText: string) => {
-    // First try to parse as department code format (e.g., "CS-101", "AI-205")
-    const parsed = parseQRLocation(decodedText);
-    
-    if (parsed) {
-      stopScanner();
-      onScan(parsed.location, parsed.department);
-      onOpenChange(false);
+    const instance = scannerRef.current;
+    if (!instance) {
+      setIsScanning(false);
       return;
     }
-    
-    // Fallback: treat as plain text location
-    if (decodedText.trim()) {
-      stopScanner();
-      onScan(decodedText.trim());
-      onOpenChange(false);
+
+    try {
+      const state = instance.getState();
+      if (state === 2) {
+        // SCANNING state
+        await instance.stop();
+      }
+
+      if (scannerRef.current) {
+        await scannerRef.current.clear();
+      }
+    } catch (err) {
+      console.error("Error stopping scanner:", err);
+    } finally {
+      scannerRef.current = null;
+      setIsScanning(false);
     }
-  }, [onScan, onOpenChange, stopScanner]);
+  }, []);
+
+  const handleScanSuccess = useCallback(
+    (decodedText: string) => {
+      const parsed = parseQRLocation(decodedText);
+
+      if (parsed) {
+        stopScanner();
+        onScan(parsed.location, parsed.department);
+        onOpenChange(false);
+        return;
+      }
+
+      if (decodedText.trim()) {
+        stopScanner();
+        onScan(decodedText.trim());
+        onOpenChange(false);
+      }
+    },
+    [onScan, onOpenChange, stopScanner]
+  );
 
   const startScanner = useCallback(async () => {
     const container = document.getElementById(scannerContainerId);
@@ -61,7 +76,6 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
     setError(null);
 
     try {
-      // If a previous scanner instance exists, make sure it's fully cleaned up first.
       await stopScanner();
       setIsScanning(true);
 
@@ -69,32 +83,33 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
       scannerRef.current = scanner;
 
       await scanner.start(
-        { facingMode: 'environment' },
+        { facingMode: "environment" },
         {
           fps: 10,
           qrbox: { width: 250, height: 250 },
         },
         handleScanSuccess,
         () => {
-          // QR code not found - this is normal during scanning
+          // QR code not found - normal during scanning
         }
       );
     } catch (err) {
-      console.error('QR Scanner error:', err);
-      setError('Unable to access camera. Please ensure camera permissions are granted.');
+      console.error("QR Scanner error:", err);
+      setError(
+        "Unable to access camera. Please ensure camera permissions are granted."
+      );
       setIsScanning(false);
     }
   }, [handleScanSuccess, stopScanner]);
 
   useEffect(() => {
     if (open) {
-      // Delay to ensure the DOM element is ready
       const timer = setTimeout(() => {
         if (document.getElementById(scannerContainerId)) {
           startScanner();
         }
       }, 500);
-      
+
       return () => {
         clearTimeout(timer);
         stopScanner();
@@ -115,7 +130,12 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => (nextOpen ? onOpenChange(true) : handleClose())}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) =>
+        nextOpen ? onOpenChange(true) : handleClose()
+      }
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -133,7 +153,9 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
               <div className="rounded-full bg-destructive/10 p-4">
                 <AlertCircle className="h-8 w-8 text-destructive" />
               </div>
-              <p className="text-center text-sm text-muted-foreground">{error}</p>
+              <p className="text-center text-sm text-muted-foreground">
+                {error}
+              </p>
               <Button variant="outline" onClick={handleRetry}>
                 Try Again
               </Button>
@@ -142,7 +164,7 @@ export function QRScanner({ open, onOpenChange, onScan }: QRScannerProps) {
             <>
               <div
                 className={cn(
-                  'relative overflow-hidden rounded-xl bg-muted min-h-[300px]'
+                  "relative overflow-hidden rounded-xl bg-muted min-h-[300px]"
                 )}
               >
                 <div id={scannerContainerId} className="h-[300px] w-full" />

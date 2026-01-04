@@ -1,41 +1,55 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Wrench, Lightbulb, Droplet, Mail, ArrowRight, ArrowLeft } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Wrench,
+  Lightbulb,
+  Droplet,
+  Mail,
+  ArrowRight,
+  ArrowLeft,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { toast } from "sonner";
+import { sendPasswordResetEmail } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
 export default function ForgotPassword() {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isEmailSent, setIsEmailSent] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!email) {
-      toast.error('Please enter your email address');
+      toast.error("Please enter your email address");
       return;
     }
-    
+
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      
-      if (error) {
-        toast.error(error.message || 'Failed to send reset email');
-        return;
-      }
-      
+      await sendPasswordResetEmail(auth, email);
       setIsEmailSent(true);
-      toast.success('Password reset email sent!');
-    } catch (error) {
-      toast.error('Failed to send reset email. Please try again.');
+      toast.success("Password reset email sent!");
+    } catch (error: any) {
+      const msg = error.message?.toLowerCase() ?? "";
+      if (msg.includes("user-not-found")) {
+        toast.error("No account found with this email.");
+      } else if (msg.includes("invalid-email")) {
+        toast.error("Please enter a valid email address.");
+      } else {
+        toast.error("Failed to send reset email. Please try again.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -56,13 +70,12 @@ export default function ForgotPassword() {
             <Droplet className="h-7 w-7 text-accent" />
           </div>
           <CardTitle className="text-2xl font-bold">
-            {isEmailSent ? 'Check Your Email' : 'Forgot Password'}
+            {isEmailSent ? "Check Your Email" : "Forgot Password"}
           </CardTitle>
           <CardDescription>
-            {isEmailSent 
-              ? 'We sent a password reset link to your email'
-              : 'Enter your email and we\'ll send you a reset link'
-            }
+            {isEmailSent
+              ? "We sent a password reset link to your email"
+              : "Enter your email and we'll send you a reset link"}
           </CardDescription>
         </CardHeader>
 
@@ -72,8 +85,9 @@ export default function ForgotPassword() {
               <Mail className="h-8 w-8 text-accent" />
             </div>
             <p className="text-muted-foreground">
-              If an account exists for <span className="font-medium text-foreground">{email}</span>, 
-              you'll receive a password reset link shortly.
+              If an account exists for{" "}
+              <span className="font-medium text-foreground">{email}</span>,
+              you&apos;ll receive a password reset link shortly.
             </p>
             <Button variant="outline" className="w-full" asChild>
               <Link to="/login">
@@ -94,14 +108,20 @@ export default function ForgotPassword() {
                     type="email"
                     placeholder="you@campus.edu"
                     value={email}
-                    onChange={e => setEmail(e.target.value)}
+                    onChange={(e) => setEmail(e.target.value)}
                     className="pl-10"
                   />
                 </div>
               </div>
 
-              <Button type="submit" variant="accent" className="w-full" size="lg" disabled={isLoading}>
-                {isLoading ? 'Sending...' : 'Send Reset Link'}
+              <Button
+                type="submit"
+                variant="accent"
+                className="w-full"
+                size="lg"
+                disabled={isLoading}
+              >
+                {isLoading ? "Sending..." : "Send Reset Link"}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </CardContent>
@@ -110,8 +130,11 @@ export default function ForgotPassword() {
 
         <CardFooter className="justify-center text-sm">
           <p className="text-muted-foreground">
-            Remember your password?{' '}
-            <Link to="/login" className="text-accent font-medium hover:underline">
+            Remember your password?{" "}
+            <Link
+              to="/login"
+              className="text-accent font-medium hover:underline"
+            >
               Sign in
             </Link>
           </p>

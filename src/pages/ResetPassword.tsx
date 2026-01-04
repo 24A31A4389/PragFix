@@ -1,74 +1,119 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Wrench, Lightbulb, Droplet, Lock, ArrowRight, CheckCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import {
+  Wrench,
+  Lightbulb,
+  Droplet,
+  Lock,
+  ArrowRight,
+  CheckCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { toast } from "sonner";
+import {
+  verifyPasswordResetCode,
+  confirmPasswordReset,
+} from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
 export default function ResetPassword() {
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isValidLink, setIsValidLink] = useState<boolean | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Extract oobCode (action code) from query string
+  const searchParams = new URLSearchParams(location.search);
+  const oobCode = searchParams.get("oobCode");
 
   useEffect(() => {
-    // Check if we have a valid session from the reset link
-    const checkSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        toast.error('Invalid or expired reset link');
-        navigate('/forgot-password');
+    const checkCode = async () => {
+      if (!oobCode) {
+        toast.error("Invalid or missing reset link");
+        navigate("/forgot-password");
+        return;
+      }
+
+      try {
+        // Verify the reset code is valid
+        await verifyPasswordResetCode(auth, oobCode);
+        setIsValidLink(true);
+      } catch {
+        setIsValidLink(false);
+        toast.error("Invalid or expired reset link");
+        navigate("/forgot-password");
       }
     };
-    checkSession();
-  }, [navigate]);
+
+    checkCode();
+  }, [oobCode, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!password || !confirmPassword) {
-      toast.error('Please fill in all fields');
+      toast.error("Please fill in all fields");
       return;
     }
-    
+
     if (password !== confirmPassword) {
-      toast.error('Passwords do not match');
+      toast.error("Passwords do not match");
       return;
     }
 
     if (password.length < 6) {
-      toast.error('Password must be at least 6 characters');
+      toast.error("Password must be at least 6 characters");
       return;
     }
-    
+
+    if (!oobCode) {
+      toast.error("Invalid reset link");
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({
-        password: password
-      });
-      
-      if (error) {
-        toast.error(error.message || 'Failed to update password');
-        return;
-      }
-      
+      // Complete password reset
+      await confirmPasswordReset(auth, oobCode, password);
       setIsSuccess(true);
-      toast.success('Password updated successfully!');
-      
-      // Redirect to student portal after 2 seconds
+      toast.success("Password updated successfully!");
+
       setTimeout(() => {
-        navigate('/student');
+        navigate("/login");
       }, 2000);
-    } catch (error) {
-      toast.error('Failed to update password. Please try again.');
+    } catch (error: any) {
+      const msg = error.message?.toLowerCase() ?? "";
+      if (msg.includes("expired") || msg.includes("invalid")) {
+        toast.error("This reset link is invalid or expired.");
+      } else {
+        toast.error("Failed to update password. Please try again.");
+      }
     } finally {
       setIsLoading(false);
     }
   };
+
+  // While verifying link, show nothing special (or you can show a loader)
+  if (isValidLink === null) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <p className="text-muted-foreground">Verifying reset link...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
@@ -85,13 +130,12 @@ export default function ResetPassword() {
             <Droplet className="h-7 w-7 text-accent" />
           </div>
           <CardTitle className="text-2xl font-bold">
-            {isSuccess ? 'Password Updated!' : 'Reset Password'}
+            {isSuccess ? "Password Updated!" : "Reset Password"}
           </CardTitle>
           <CardDescription>
-            {isSuccess 
-              ? 'Your password has been updated successfully'
-              : 'Enter your new password below'
-            }
+            {isSuccess
+              ? "Your password has been updated successfully"
+              : "Enter your new password below"}
           </CardDescription>
         </CardHeader>
 
@@ -101,7 +145,7 @@ export default function ResetPassword() {
               <CheckCircle className="h-8 w-8 text-accent" />
             </div>
             <p className="text-muted-foreground">
-              Redirecting you to the dashboard...
+              Redirecting you to the login page...
             </p>
           </CardContent>
         ) : (
@@ -116,7 +160,7 @@ export default function ResetPassword() {
                     type="password"
                     placeholder="••••••••"
                     value={password}
-                    onChange={e => setPassword(e.target.value)}
+                    onChange={(e) => setPassword(e.target.value)}
                     className="pl-10"
                   />
                 </div>
@@ -131,14 +175,20 @@ export default function ResetPassword() {
                     type="password"
                     placeholder="••••••••"
                     value={confirmPassword}
-                    onChange={e => setConfirmPassword(e.target.value)}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
                     className="pl-10"
                   />
                 </div>
               </div>
 
-              <Button type="submit" variant="accent" className="w-full" size="lg" disabled={isLoading}>
-                {isLoading ? 'Updating...' : 'Update Password'}
+              <Button
+                type="submit"
+                variant="accent"
+                className="w-full"
+                size="lg"
+                disabled={isLoading}
+              >
+                {isLoading ? "Updating..." : "Update Password"}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </CardContent>
@@ -147,8 +197,11 @@ export default function ResetPassword() {
 
         <CardFooter className="justify-center text-sm">
           <p className="text-muted-foreground">
-            Remember your password?{' '}
-            <Link to="/login" className="text-accent font-medium hover:underline">
+            Remember your password?{" "}
+            <Link
+              to="/login"
+              className="text-accent font-medium hover:underline"
+            >
               Sign in
             </Link>
           </p>

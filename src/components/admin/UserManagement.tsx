@@ -1,18 +1,44 @@
-import { useState, useEffect } from 'react';
-import { Users, Shield, Wrench, UserCheck, Search, ChevronDown } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { useState, useEffect } from "react";
+import { Users, Shield, Wrench, UserCheck, Search } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
-type AppRole = 'student' | 'admin' | 'staff';
-type StaffRole = 'electrician' | 'plumber' | 'housekeeping' | 'carpenter' | 'security';
+import {
+  collection,
+  query,
+  orderBy,
+  getDocs,
+  doc,
+  setDoc,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
+
+type AppRole = "student" | "admin" | "staff";
+type StaffRole =
+  | "electrician"
+  | "plumber"
+  | "housekeeping"
+  | "carpenter"
+  | "security";
 
 interface UserProfile {
   id: string;
@@ -23,67 +49,83 @@ interface UserProfile {
   roles: AppRole[];
 }
 
-const roleConfig: Record<AppRole, { label: string; color: string; bgColor: string }> = {
-  student: { label: 'Student', color: 'text-blue-700', bgColor: 'bg-blue-100' },
-  admin: { label: 'Admin', color: 'text-red-700', bgColor: 'bg-red-100' },
-  staff: { label: 'Staff', color: 'text-purple-700', bgColor: 'bg-purple-100' },
+const roleConfig: Record<
+  AppRole,
+  { label: string; color: string; bgColor: string }
+> = {
+  student: { label: "Student", color: "text-blue-700", bgColor: "bg-blue-100" },
+  admin: { label: "Admin", color: "text-red-700", bgColor: "bg-red-100" },
+  staff: { label: "Staff", color: "text-purple-700", bgColor: "bg-purple-100" },
 };
 
 const staffRoleConfig: Record<StaffRole, { label: string }> = {
-  electrician: { label: 'Electrician' },
-  plumber: { label: 'Plumber' },
-  housekeeping: { label: 'Housekeeping' },
-  carpenter: { label: 'Carpenter' },
-  security: { label: 'Security' },
+  electrician: { label: "Electrician" },
+  plumber: { label: "Plumber" },
+  housekeeping: { label: "Housekeeping" },
+  carpenter: { label: "Carpenter" },
+  security: { label: "Security" },
 };
 
 export function UserManagement() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState("");
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
-  const [newRole, setNewRole] = useState<AppRole | ''>('');
-  const [newStaffRole, setNewStaffRole] = useState<StaffRole | ''>('');
+  const [newRole, setNewRole] = useState<AppRole | "">("");
+  const [newStaffRole, setNewStaffRole] = useState<StaffRole | "">("");
   const [isUpdating, setIsUpdating] = useState(false);
 
   const fetchUsers = async () => {
+    setIsLoading(true);
     try {
-      // Fetch all profiles
-      const { data: profiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
+      // PROFILES
+      const profilesRef = collection(db, "profiles");
+      const profilesQuery = query(profilesRef, orderBy("createdAt", "desc"));
+      const profilesSnap = await getDocs(profilesQuery);
 
-      if (profilesError) {
-        console.error('Error fetching profiles:', profilesError);
-        return;
-      }
+      console.log(
+        "[ADMIN] profiles count:",
+        profilesSnap.docs.length,
+        profilesSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      );
 
-      // Fetch all user roles
-      const { data: allRoles, error: rolesError } = await supabase
-        .from('user_roles')
-        .select('user_id, role');
-
-      if (rolesError) {
-        console.error('Error fetching roles:', rolesError);
-        return;
-      }
-
-      // Map roles to users
-      const usersWithRoles: UserProfile[] = (profiles || []).map(profile => ({
-        id: profile.id,
-        name: profile.name,
-        email: profile.email,
-        staff_role: profile.staff_role as StaffRole | null,
-        created_at: profile.created_at,
-        roles: (allRoles || [])
-          .filter(r => r.user_id === profile.id)
-          .map(r => r.role as AppRole),
+      // USER_ROLES (doc id == user uid)
+      const rolesRef = collection(db, "user_roles");
+      const rolesSnap = await getDocs(rolesRef);
+      const allRoles = rolesSnap.docs.map((d) => ({
+        id: d.id, // uid
+        ...(d.data() as any),
       }));
+
+      console.log("[ADMIN] user_roles count:", rolesSnap.docs.length, allRoles);
+
+      const usersWithRoles: UserProfile[] = profilesSnap.docs.map(
+        (docSnap) => {
+          const data = docSnap.data() as any;
+          const userId = docSnap.id;
+
+          // roles document where id == this profile id
+          const rolesForUser = allRoles
+            .filter((r) => r.id === userId)
+            .map((r) => r.role as AppRole);
+
+          return {
+            id: userId,
+            name: data.name ?? "(no name)",
+            email: data.email ?? "",
+            staff_role: (data.staff_role as StaffRole) ?? null,
+            created_at: data.createdAt ?? "",
+            roles: rolesForUser,
+          };
+        }
+      );
+
+      console.log("[ADMIN] usersWithRoles:", usersWithRoles);
 
       setUsers(usersWithRoles);
     } catch (error) {
-      console.error('Error fetching users:', error);
+      console.error("Error fetching users:", error);
+      toast.error("Failed to load users");
     } finally {
       setIsLoading(false);
     }
@@ -95,15 +137,14 @@ export function UserManagement() {
 
   const handleOpenEditDialog = (user: UserProfile) => {
     setSelectedUser(user);
-    // Set current primary role
-    if (user.roles.includes('admin')) {
-      setNewRole('admin');
-    } else if (user.roles.includes('staff')) {
-      setNewRole('staff');
+    if (user.roles.includes("admin")) {
+      setNewRole("admin");
+    } else if (user.roles.includes("staff")) {
+      setNewRole("staff");
     } else {
-      setNewRole('student');
+      setNewRole("student");
     }
-    setNewStaffRole(user.staff_role || '');
+    setNewStaffRole(user.staff_role || "");
   };
 
   const handleUpdateRole = async () => {
@@ -111,58 +152,53 @@ export function UserManagement() {
 
     setIsUpdating(true);
     try {
-      // Delete existing roles for user
-      const { error: deleteError } = await supabase
-        .from('user_roles')
-        .delete()
-        .eq('user_id', selectedUser.id);
+      // One role doc per user, id = uid
+      const roleDocRef = doc(db, "user_roles", selectedUser.id);
+      await setDoc(roleDocRef, {
+        role: newRole,
+        createdAt: new Date().toISOString(),
+      });
 
-      if (deleteError) {
-        throw deleteError;
-      }
+      // update staff_role in profiles
+      const staffRoleValue =
+        newRole === "staff" && newStaffRole ? newStaffRole : null;
+      const profileRef = doc(db, "profiles", selectedUser.id);
+      await setDoc(
+        profileRef,
+        {
+          staff_role: staffRoleValue,
+        },
+        { merge: true }
+      );
 
-      // Insert new role
-      const { error: insertError } = await supabase
-        .from('user_roles')
-        .insert({ user_id: selectedUser.id, role: newRole });
-
-      if (insertError) {
-        throw insertError;
-      }
-
-      // Update staff_role in profiles if applicable
-      const staffRoleValue = newRole === 'staff' && newStaffRole ? newStaffRole : null;
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ staff_role: staffRoleValue })
-        .eq('id', selectedUser.id);
-
-      if (profileError) {
-        throw profileError;
-      }
-
-      toast.success(`Updated ${selectedUser.name}'s role to ${roleConfig[newRole].label}`);
+      toast.success(
+        `Updated ${selectedUser.name}'s role to ${roleConfig[newRole].label}`
+      );
       setSelectedUser(null);
-      setNewRole('');
-      setNewStaffRole('');
+      setNewRole("");
+      setNewStaffRole("");
       await fetchUsers();
     } catch (error) {
-      console.error('Error updating role:', error);
-      toast.error('Failed to update user role');
+      console.error("Error updating role:", error);
+      toast.error("Failed to update user role");
     } finally {
       setIsUpdating(false);
     }
   };
 
-  const filteredUsers = users.filter(user =>
-    user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredUsers = users.filter((user) => {
+    const name = user.name ?? "";
+    const email = user.email ?? "";
+    const term = searchTerm.toLowerCase();
+    return (
+      name.toLowerCase().includes(term) || email.toLowerCase().includes(term)
+    );
+  });
 
   const getPrimaryRole = (roles: AppRole[]): AppRole => {
-    if (roles.includes('admin')) return 'admin';
-    if (roles.includes('staff')) return 'staff';
-    return 'student';
+    if (roles.includes("admin")) return "admin";
+    if (roles.includes("staff")) return "staff";
+    return "student";
   };
 
   if (isLoading) {
@@ -204,7 +240,7 @@ export function UserManagement() {
               <span>Staff Type</span>
               <span className="text-right">Actions</span>
             </div>
-            
+
             {/* User List */}
             {filteredUsers.length > 0 ? (
               filteredUsers.map((user) => {
@@ -215,11 +251,21 @@ export function UserManagement() {
                     className="grid grid-cols-1 sm:grid-cols-5 gap-2 sm:gap-4 items-center rounded-lg bg-muted/50 p-4 hover:bg-muted transition-colors"
                   >
                     <div className="col-span-1 sm:col-span-2">
-                      <p className="font-medium text-foreground">{user.name}</p>
-                      <p className="text-sm text-muted-foreground">{user.email}</p>
+                      <p className="font-medium text-foreground">
+                        {user.name}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {user.email}
+                      </p>
                     </div>
                     <div>
-                      <Badge className={cn(roleConfig[primaryRole].bgColor, roleConfig[primaryRole].color, 'border-0')}>
+                      <Badge
+                        className={cn(
+                          roleConfig[primaryRole].bgColor,
+                          roleConfig[primaryRole].color,
+                          "border-0"
+                        )}
+                      >
                         {roleConfig[primaryRole].label}
                       </Badge>
                     </div>
@@ -229,7 +275,9 @@ export function UserManagement() {
                           {staffRoleConfig[user.staff_role]?.label}
                         </span>
                       ) : (
-                        <span className="text-sm text-muted-foreground/50">—</span>
+                        <span className="text-sm text-muted-foreground/50">
+                          —
+                        </span>
                       )}
                     </div>
                     <div className="sm:text-right">
@@ -248,27 +296,48 @@ export function UserManagement() {
             ) : (
               <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">
                 <p className="text-muted-foreground">
-                  {searchTerm ? 'No users found matching your search' : 'No users found'}
+                  {searchTerm
+                    ? "No users found matching your search"
+                    : "No users found"}
                 </p>
               </div>
             )}
           </div>
-          
+
           {/* Summary */}
           <div className="mt-6 flex flex-wrap gap-4 text-sm text-muted-foreground">
             <span>Total: {users.length} users</span>
             <span>•</span>
-            <span>{users.filter(u => getPrimaryRole(u.roles) === 'admin').length} admins</span>
+            <span>
+              {
+                users.filter((u) => getPrimaryRole(u.roles) === "admin").length
+              }{" "}
+              admins
+            </span>
             <span>•</span>
-            <span>{users.filter(u => getPrimaryRole(u.roles) === 'staff').length} staff</span>
+            <span>
+              {
+                users.filter((u) => getPrimaryRole(u.roles) === "staff").length
+              }{" "}
+              staff
+            </span>
             <span>•</span>
-            <span>{users.filter(u => getPrimaryRole(u.roles) === 'student').length} students</span>
+            <span>
+              {
+                users.filter((u) => getPrimaryRole(u.roles) === "student")
+                  .length
+              }{" "}
+              students
+            </span>
           </div>
         </CardContent>
       </Card>
 
       {/* Edit Role Dialog */}
-      <Dialog open={!!selectedUser} onOpenChange={(open) => !open && setSelectedUser(null)}>
+      <Dialog
+        open={!!selectedUser}
+        onOpenChange={(open) => !open && setSelectedUser(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Edit User Role</DialogTitle>
@@ -278,13 +347,18 @@ export function UserManagement() {
               <Label>User</Label>
               <div className="rounded-lg bg-muted p-3">
                 <p className="font-medium">{selectedUser?.name}</p>
-                <p className="text-sm text-muted-foreground">{selectedUser?.email}</p>
+                <p className="text-sm text-muted-foreground">
+                  {selectedUser?.email}
+                </p>
               </div>
             </div>
 
             <div className="space-y-2">
               <Label>Role</Label>
-              <Select value={newRole} onValueChange={(v) => setNewRole(v as AppRole)}>
+              <Select
+                value={newRole}
+                onValueChange={(v) => setNewRole(v as AppRole)}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>
@@ -311,10 +385,13 @@ export function UserManagement() {
               </Select>
             </div>
 
-            {newRole === 'staff' && (
+            {newRole === "staff" && (
               <div className="space-y-2">
                 <Label>Staff Type</Label>
-                <Select value={newStaffRole} onValueChange={(v) => setNewStaffRole(v as StaffRole)}>
+                <Select
+                  value={newStaffRole}
+                  onValueChange={(v) => setNewStaffRole(v as StaffRole)}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Select staff type" />
                   </SelectTrigger>
@@ -336,9 +413,13 @@ export function UserManagement() {
             <Button
               variant="accent"
               onClick={handleUpdateRole}
-              disabled={!newRole || (newRole === 'staff' && !newStaffRole) || isUpdating}
+              disabled={
+                !newRole ||
+                (newRole === "staff" && !newStaffRole) ||
+                isUpdating
+              }
             >
-              {isUpdating ? 'Updating...' : 'Update Role'}
+              {isUpdating ? "Updating..." : "Update Role"}
             </Button>
           </DialogFooter>
         </DialogContent>
