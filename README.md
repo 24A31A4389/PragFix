@@ -1,73 +1,72 @@
-# Welcome to your Lovable project
+# PragFix – Smart Campus Issue Reporting
 
-## Project info
+PragFix is a smart campus maintenance platform that lets students and staff report issues, automatically categorize them with AI, and track resolution status in real time. It is built with Vite, React, TypeScript, Firebase, and Google Gemini.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+---
 
-## How can I edit this code?
+## Project Info
 
-There are several ways of editing your application.
+- **Live site:** https://pragfix-572bc.web.app
+- **Repository:** https://github.com/MeghanaSahithi-Kandala/campusfix-smart-campus-fixes
+- **Author:** Meghana Sahithi Kandala
 
-**Use Lovable**
+PragFix is currently deployed on Firebase Hosting at the URL above.
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+---
 
-Changes made via Lovable will be committed automatically to this repo.
+## Features
 
-**Use your preferred IDE**
+- **Fast issue reporting**
+  - Submit issues with location, description, and optional photo.
+  - Support for anonymous reports when students don’t want to reveal identity.
+- **AI‑powered triage**
+  - Gemini predicts issue **severity** (`low` → `critical`).
+  - Classifies each report by **category** (electrical, plumbing, housekeeping, security, other).
+  - Detects **type** (breakdown, leak, safety, maintenance, other) with an explanation.
+- **Student portal**
+  - “My Reports” view filtered by the logged‑in user.
+  - Status tracking for each issue (submitted, assigned, in progress, fixed).
+  - Estimated completion time (ETA) cards for issues with deadlines.
+- **Staff & admin portal**
+  - Role‑based access for staff (electrician, plumber, housekeeping, carpenter, security).
+  - Department‑wise views and analytics.
+- **Analytics**
+  - Open issues by status, severity, type, location, and department.
+  - Basic savings estimation (power/money) for fixed issues.
+- **Notifications**
+  - Firebase Cloud Messaging integration prepared for push notifications.
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+---
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+## Tech Stack
 
-Follow these steps:
+- **Frontend**
+  - Vite
+  - React + TypeScript
+  - shadcn/ui
+  - Tailwind CSS
+- **Backend & Infra**
+  - Firebase Authentication
+  - Cloud Firestore
+  - Firebase Cloud Messaging (FCM)
+  - Firebase Hosting
+- **AI**
+  - Google Gemini API (`gemini-2.5-flash`) via `@google/generative-ai` JS SDK
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+---
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+## Local Development
 
-# Step 3: Install the necessary dependencies.
-npm i
+### Prerequisites
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
+- Node.js (LTS) and npm  
+- A Firebase project with a Web App  
+- A Gemini API key from Google AI Studio
 
-**Edit a file directly in GitHub**
+### 1. Clone and install
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+```bash
+git clone https://github.com/MeghanaSahithi-Kandala/campusfix-smart-campus-fixes.git
+cd campusfix-smart-campus-fixes
+npm install
 
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
