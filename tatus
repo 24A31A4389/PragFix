@@ -1,0 +1,196 @@
+[33mcommit 2701595e5021cc75596b83ae0e41829ffe6e75dc[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: Meghana Sahithi <sahithikm07@gmail.com>
+Date:   Mon Jan 5 11:20:35 2026 +0530
+
+    Ignore Firebase local cache files
+
+[33mcommit f84651608935578aded17b3f2e4053645982bffa[m
+Author: Meghana Sahithi <sahithikm07@gmail.com>
+Date:   Mon Jan 5 11:14:09 2026 +0530
+
+    Fix reporterId and My Reports filtering
+
+[33mcommit f7354a262334cc74279e7c8fa69b3a10c5690fa1[m
+Author: Meghana Sahithi <sahithikm07@gmail.com>
+Date:   Mon Jan 5 03:04:51 2026 +0530
+
+    Integrate Gemini predictions and Firebase setup
+
+[33mcommit 3897ab76e90ee323b422f77824fad363c692f18b[m
+Merge: be77e58 eec5492
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 07:37:06 2025 +0000
+
+    Enhance qr dept parsing
+    
+    - Add department code mapping and parsing in QR code flow
+    - Extend QR scanner to extract department and room from codes like CS-101
+    - Wire parsed department into issue creation and routing to respective department dashboards
+    
+    X-Lovable-Edit-ID: edt-968e930c-31c0-4eb0-8073-e0e4201306c2
+
+[33mcommit eec5492648e89114d0127e7a3dccfd2a43c2458b[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 07:37:05 2025 +0000
+
+    Changes
+
+[33mcommit be77e582542b836f9192bc4e930b41f47a0adb35[m
+Merge: 7f66b58 04f650f
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 07:17:22 2025 +0000
+
+    Fix qr scanner cleanup
+    
+    Improve qr scanner lifecycle management to avoid NotFoundError by:
+    - Clearing container before reinitializing the Html5Qrcode scanner
+    - Ensuring proper cleanup with stop/clear on unmount or restart
+    - Guarding scanner start with container readiness and existing scanner state
+    - Adding accessible dialog description for the scanner UI
+    
+    X-Lovable-Edit-ID: edt-8a4b37b4-151d-4937-935b-99b805bf848c
+
+[33mcommit 04f650f63b0230ae888a9a8e633541b115131288[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 07:17:21 2025 +0000
+
+    Changes
+
+[33mcommit 7f66b583f36c470cb56a1ace4263d5979631b1bd[m
+Merge: 0e197c5 93cb7ae
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 02:14:48 2025 +0000
+
+    Fix qr scanner DOM handling
+    
+    Isolate html5-qrcode DOM manipulations and guard against removal errors; add delayed init to ensure container exists before starting scanner, and handle cleanup properly.
+    
+    X-Lovable-Edit-ID: edt-24bc11cd-8694-4f28-aae5-765142b09467
+
+[33mcommit 93cb7ae9562a50ae815ec1c0cf43d9dd24992d2b[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 02:14:48 2025 +0000
+
+    Changes
+
+[33mcommit 0e197c549e338526bd37f28be16f6f25decdb276[m
+Merge: cb71486 8032c9d
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 02:13:39 2025 +0000
+
+    Fix scanner init timing
+    
+    Delay startScanner until DOM is ready to ensure QR reader container exists, preventing camera from not opening. Add delayed init in effect with DOM check and cleanup.
+    
+    X-Lovable-Edit-ID: edt-f3dffd51-2dfc-4fb3-956f-bc9264b91b5e
+
+[33mcommit 8032c9d83e4644798ceb2a63743720f03a19bb77[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 02:13:39 2025 +0000
+
+    Changes
+
+[33mcommit cb71486d8f589fa2b4fb00ad4a0eacbe9216e952[m
+Merge: 758f8e0 9e7f9a3
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 01:35:35 2025 +0000
+
+    Implement qr location flow
+    
+    Add QR-based location scanning, locationSource tagging, and department-aware routing scaffolding:
+    - Introduce LocationSource type and integrate into Issue model
+    - Add QRScanner component for campus location detection
+    - Extend NewIssueModal to support QR scanning, manual fallback, and location locking with badges
+    - Add LocationBadge to display QR-verified vs Manual source
+    - Map issue types to departments for automatic routing and build-out support
+    - Update IssuesContext and mapping utilities to handle new fields and auto-assignment
+    
+    X-Lovable-Edit-ID: edt-50a7254d-5a86-40c8-94b9-36534ed0e177
+
+[33mcommit 9e7f9a3b68bf6650b3c2a13e9f9d3ead797ea741[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Fri Dec 19 01:35:35 2025 +0000
+
+    Changes
+
+[33mcommit 758f8e0351bae72d8c7377c869595c3d3284dddd[m
+Merge: 21a2a70 2a51605
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Thu Dec 18 19:14:10 2025 +0000
+
+    Add signed photo URLs
+    
+    Implement signed URL retrieval for issue photos:
+    - Add storage.ts helper to generate signed URLs and upload photos
+    - Update IssueCard to fetch and display signed photo URLs
+    - Update NewIssueModal to store filenames and use upload helper
+    - Update IssuesContext to convert photo paths to signed URLs on fetch
+    
+    Also adjust components to support ETA display and related wiring (as groundwork for department dashboards and analytics)
+    
+    X-Lovable-Edit-ID: edt-f140c790-c113-48c5-98ff-c713faa025bb
+
+[33mcommit 2a51605513f7313221a859d817599b8667b53421[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Thu Dec 18 19:14:09 2025 +0000
+
+    Changes
+
+[33mcommit 21a2a703264bdafaf6a5ef6fc84f9330add27a21[m
+Merge: 45d2dde 347133e
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Thu Dec 18 18:50:04 2025 +0000
+
+    Add showETA prop to IssueCard
+    
+    Enable ETA display in issue cards by adding showETA prop to IssueCard component and wiring ETA rendering in StudentPortal usage.
+    
+    X-Lovable-Edit-ID: edt-3b5b4530-c5c1-4a33-a78b-e11ed5d54ead
+
+[33mcommit 347133e9c13bcc08a60eb6a63a77183867809ea2[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Thu Dec 18 18:50:03 2025 +0000
+
+    Changes
+
+[33mcommit 45d2dde876089ebcc25b405d4c16246cd1a04cd1[m
+Merge: cba2810 f4304b4
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Thu Dec 18 18:46:51 2025 +0000
+
+    Add department dashboards
+    
+    Implement department-based admin dashboards, Excel export, and analytics wiring:
+    - Add department-aware admin views and filters
+    - Enable Excel export of issue logs with department segmentation
+    - Prepare backend/types for department linkage and estimated times
+    - Integrate analytics scaffolding for department views
+    
+    X-Lovable-Edit-ID: edt-62d9d128-a748-4af4-85b4-d149b648dd72
+
+[33mcommit f4304b442a3007bf881cee649c0071632a3871f3[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Thu Dec 18 18:46:50 2025 +0000
+
+    Changes
+
+[33mcommit cba281037b9deb4147ca62c52e10a6a3d6c2f9d8[m
+Merge: 9ca820c b3021da
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Mon Dec 15 06:29:26 2025 +0000
+
+    View reports fix and staff dashboard
+    
+    Fix issues where viewing reports in StudentPortal fails and ensure issue photos display on student dashboard report cards. Add a new staff dashboard structure with full requirements alignment, including photo support and improved navigation. Improve "View my reports" scrolling, integrate issue photos in IssueCard, and prepare StaffPortal UI for staff-related analytics and reports.
+    
+    X-Lovable-Edit-ID: edt-13305edb-c546-4c3f-92f6-777464e66e0e
+
+[33mcommit b3021da492ce0215aa8049deb0e47758cc931e06[m
+Author: gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+Date:   Mon Dec 15 06:29:26 2025 +0000
+
+    Changes
+
+[33mcommit 9ca820c1b2f3872115501e1569d0e9f1d1ad83d6[m
+Merge: 84612a7 f19f012
+Author
