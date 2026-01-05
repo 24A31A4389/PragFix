@@ -173,11 +173,8 @@ export function IssuesProvider({ children }: { children: ReactNode }) {
         description: safeDescription,
         photoUrl: issueData.photoUrl ?? null,
         isAnonymous: issueData.isAnonymous,
-        // Never send undefined to Firestore: use null when anonymous or missing. [web:258][web:268]
-        reporterId:
-          issueData.isAnonymous || !issueData.reporterId
-            ? null
-            : issueData.reporterId,
+        // use logged-in user's uid as reporterId when not anonymous
+        reporterId: issueData.isAnonymous || !user?.uid ? null : user.uid,
         status: "submitted",
         department,
         assignedRole,

@@ -1,11 +1,20 @@
-import { useState, useRef } from 'react';
-import { Plus, Wrench, Lightbulb, Droplet, CheckCircle, Clock, Leaf, CalendarClock } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { IssueCard } from '@/components/issues/IssueCard';
-import { NewIssueModal } from '@/components/issues/NewIssueModal';
-import { useAuth } from '@/contexts/AuthContext';
-import { useIssues } from '@/contexts/IssuesContext';
-import { formatDistanceToNow } from 'date-fns';
+import { useState, useRef } from "react";
+import {
+  Plus,
+  Wrench,
+  Lightbulb,
+  Droplet,
+  CheckCircle,
+  Clock,
+  Leaf,
+  CalendarClock,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { IssueCard } from "@/components/issues/IssueCard";
+import { NewIssueModal } from "@/components/issues/NewIssueModal";
+import { useAuth } from "@/contexts/AuthContext";
+import { useIssues } from "@/contexts/IssuesContext";
+import { formatDistanceToNow } from "date-fns";
 
 export default function StudentPortal() {
   const { user, profile } = useAuth();
@@ -13,16 +22,22 @@ export default function StudentPortal() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const myReportsRef = useRef<HTMLElement>(null);
 
-  const myIssues = user ? getIssuesByReporter(user.id) : [];
-  const myFixedIssues = myIssues.filter(i => i.status === 'fixed');
+  // Use Firebase UID to filter the user's own issues
+  const myIssues = user ? getIssuesByReporter(user.uid) : [];
+  const myFixedIssues = myIssues.filter((i) => i.status === "fixed");
   const fixedCount = myFixedIssues.length;
-  const totalSavings = myFixedIssues.reduce((sum, i) => sum + (i.estimatedMoneySaved || 0), 0);
-  
+  const totalSavings = myFixedIssues.reduce(
+    (sum, i) => sum + (i.estimatedMoneySaved || 0),
+    0
+  );
+
   // Get issues with ETA that are in progress
-  const issuesWithETA = myIssues.filter(i => i.estimatedCompletionTime && i.status !== 'fixed');
+  const issuesWithETA = myIssues.filter(
+    (i) => i.estimatedCompletionTime && i.status !== "fixed"
+  );
 
   const scrollToMyReports = () => {
-    myReportsRef.current?.scrollIntoView({ behavior: 'smooth' });
+    myReportsRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   if (isLoading) {
@@ -43,9 +58,18 @@ export default function StudentPortal() {
           <div className="absolute -bottom-40 -left-40 h-80 w-80 rounded-full bg-warning/10 blur-3xl" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
             <div className="flex items-center gap-8 opacity-10">
-              <Wrench className="h-32 w-32 text-primary-foreground animate-float" style={{ animationDelay: '0s' }} />
-              <Lightbulb className="h-40 w-40 text-primary-foreground animate-float" style={{ animationDelay: '0.5s' }} />
-              <Droplet className="h-32 w-32 text-primary-foreground animate-float" style={{ animationDelay: '1s' }} />
+              <Wrench
+                className="h-32 w-32 text-primary-foreground animate-float"
+                style={{ animationDelay: "0s" }}
+              />
+              <Lightbulb
+                className="h-40 w-40 text-primary-foreground animate-float"
+                style={{ animationDelay: "0.5s" }}
+              />
+              <Droplet
+                className="h-32 w-32 text-primary-foreground animate-float"
+                style={{ animationDelay: "1s" }}
+              />
             </div>
           </div>
         </div>
@@ -54,19 +78,20 @@ export default function StudentPortal() {
           <div className="mx-auto max-w-3xl text-center">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary-foreground/10 px-4 py-1.5 text-sm text-primary-foreground">
               <span>👋</span>
-              <span>Hi, {profile?.name || user?.email || 'Student'}!</span>
+              <span>Hi, {profile?.name || user?.email || "Student"}!</span>
             </div>
-            
+
             <h1 className="text-4xl font-bold tracking-tight text-primary-foreground sm:text-5xl lg:text-6xl">
-              Fix your campus in{' '}
+              Fix your campus in{" "}
               <span className="relative">
                 <span className="relative z-10">10 seconds</span>
                 <span className="absolute bottom-2 left-0 right-0 h-3 bg-accent/40 -z-0" />
               </span>
             </h1>
-            
+
             <p className="mt-6 text-lg text-primary-foreground/80 sm:text-xl">
-              Report broken devices 🔧, leaks 💧, and wasted energy 💡 so the college can act fast.
+              Report broken devices 🔧, leaks 💧, and wasted energy 💡 so the
+              college can act fast.
             </p>
 
             <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
@@ -79,9 +104,9 @@ export default function StudentPortal() {
                 <Plus className="mr-2 h-5 w-5 transition-transform group-hover:rotate-90" />
                 New Report
               </Button>
-              <Button 
-                variant="hero-outline" 
-                size="xl" 
+              <Button
+                variant="hero-outline"
+                size="xl"
                 className="border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10"
                 onClick={scrollToMyReports}
               >
@@ -97,8 +122,12 @@ export default function StudentPortal() {
                 <Clock className="h-5 w-5 text-primary-foreground" />
               </div>
               <div>
-                <p className="text-2xl font-bold text-primary-foreground">{myIssues.length}</p>
-                <p className="text-sm text-primary-foreground/70">Issues Reported</p>
+                <p className="text-2xl font-bold text-primary-foreground">
+                  {myIssues.length}
+                </p>
+                <p className="text-sm text-primary-foreground/70">
+                  Issues Reported
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-3 rounded-xl bg-primary-foreground/10 backdrop-blur-sm p-4">
@@ -106,7 +135,9 @@ export default function StudentPortal() {
                 <CheckCircle className="h-5 w-5 text-accent" />
               </div>
               <div>
-                <p className="text-2xl font-bold text-primary-foreground">{fixedCount}</p>
+                <p className="text-2xl font-bold text-primary-foreground">
+                  {fixedCount}
+                </p>
                 <p className="text-sm text-primary-foreground/70">Fixed</p>
               </div>
             </div>
@@ -115,8 +146,12 @@ export default function StudentPortal() {
                 <Leaf className="h-5 w-5 text-accent" />
               </div>
               <div>
-                <p className="text-2xl font-bold text-primary-foreground">{totalSavings}</p>
-                <p className="text-sm text-primary-foreground/70">Green Points</p>
+                <p className="text-2xl font-bold text-primary-foreground">
+                  {totalSavings}
+                </p>
+                <p className="text-sm text-primary-foreground/70">
+                  Green Points
+                </p>
               </div>
             </div>
           </div>
@@ -131,19 +166,29 @@ export default function StudentPortal() {
               <CalendarClock className="h-5 w-5 text-primary" />
               Estimated Completion Times
             </h2>
-            <p className="text-muted-foreground">Track when your reported issues will be resolved</p>
+            <p className="text-muted-foreground">
+              Track when your reported issues will be resolved
+            </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {issuesWithETA.map(issue => (
-              <div key={issue.id} className="rounded-xl border bg-card p-4 space-y-3">
+            {issuesWithETA.map((issue) => (
+              <div
+                key={issue.id}
+                className="rounded-xl border bg-card p-4 space-y-3"
+              >
                 <h3 className="font-medium line-clamp-1">{issue.title}</h3>
-                <p className="text-sm text-muted-foreground">{issue.location}</p>
+                <p className="text-sm text-muted-foreground">
+                  {issue.location}
+                </p>
                 <div className="flex items-center gap-2 text-sm">
                   <CalendarClock className="h-4 w-4 text-primary" />
                   <span className="font-medium text-primary">
-                    {issue.estimatedCompletionTime 
-                      ? formatDistanceToNow(new Date(issue.estimatedCompletionTime), { addSuffix: true })
-                      : 'Not set'}
+                    {issue.estimatedCompletionTime
+                      ? formatDistanceToNow(
+                          new Date(issue.estimatedCompletionTime),
+                          { addSuffix: true }
+                        )
+                      : "Not set"}
                   </span>
                 </div>
               </div>
@@ -157,13 +202,15 @@ export default function StudentPortal() {
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold text-foreground">My Reports</h2>
-            <p className="text-muted-foreground">Track the status of your submitted issues</p>
+            <p className="text-muted-foreground">
+              Track the status of your submitted issues
+            </p>
           </div>
         </div>
 
         {myIssues.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {myIssues.map(issue => (
+            {myIssues.map((issue) => (
               <IssueCard key={issue.id} issue={issue} showETA />
             ))}
           </div>
@@ -172,7 +219,9 @@ export default function StudentPortal() {
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
               <Wrench className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-semibold text-foreground">No reports yet</h3>
+            <h3 className="text-lg font-semibold text-foreground">
+              No reports yet
+            </h3>
             <p className="mt-1 text-muted-foreground">
               Spot something broken? Report it and help improve your campus!
             </p>
@@ -190,11 +239,15 @@ export default function StudentPortal() {
         {/* Recent Campus Issues */}
         <div className="mt-16">
           <div className="mb-8">
-            <h2 className="text-2xl font-bold text-foreground">Recent Campus Issues</h2>
-            <p className="text-muted-foreground">See what others are reporting around campus</p>
+            <h2 className="text-2xl font-bold text-foreground">
+              Recent Campus Issues
+            </h2>
+            <p className="text-muted-foreground">
+              See what others are reporting around campus
+            </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {issues.slice(0, 6).map(issue => (
+            {issues.slice(0, 6).map((issue) => (
               <IssueCard key={issue.id} issue={issue} showETA />
             ))}
           </div>
